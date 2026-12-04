@@ -1,6 +1,5 @@
 #pragma once
 #define GLFW_INCLUDE_VULKAN
-#include <GLFW/glfw3.h>
 
 #include "Vulkan/VkContext.h"
 #include "RenderPassManager.h"
@@ -12,6 +11,12 @@
 #include "types/SpriteSheet.h"
 
 #include <memory>
+#include <vector>
+#include <string>
+#include <vulkan/vulkan_core.h>
+#include <cstdint>
+#include <array>
+#include <optional>
 
 /// @brief Subrenderer that
 /// allows 2d images to be rendered
@@ -70,7 +75,7 @@ public:
 	);
 
 	bool deleteSprite(
-		uint32_t sheetIndex
+		SpriteID id
 	);
 
 	std::optional<uint32_t> getBatchAmount(
@@ -127,7 +132,7 @@ private:
 
 	std::vector<std::unique_ptr<SpriteSheet>> spriteSheets;
 
-	std::vector<std::vector<SpriteInstance>> instanceBatches;
+	//std::vector<std::vector<SpriteInstance>> instanceBatches;
 
 
 	void createPipelineLayout();

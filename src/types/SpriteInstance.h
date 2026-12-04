@@ -1,17 +1,17 @@
 #pragma once
 
-#include <vulkan/vulkan.h>
-#include <glm/glm.hpp>
-
 #include <array>
 #include <cstddef>
 #include <types/Vertex.h>
+#include <cstdint>
+#include <glm/fwd.hpp>
+#include <vulkan/vulkan_core.h>
 
 /// @brief Defines the sheet and index
 /// sprite instance identifies as
 struct SpriteID {
 	uint32_t sheetIndex;
-	uint32_t spriteLocation;
+	uint32_t sheetID;
 };
 
 struct SpriteInstance {
