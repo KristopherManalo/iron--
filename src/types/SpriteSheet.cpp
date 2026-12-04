@@ -1,7 +1,18 @@
 #include "SpriteSheet.h"
-#include <iostream>
 #include <algorithm>
 #include <cassert>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+#include <resources/Buffer.h>
+#include <resources/Texture.h>
+#include "SpriteInstance.h"
+#include <Vulkan/VkContext.h>
+#include <vulkan/vulkan_core.h>
 
 SpriteSheet::SpriteSheet(
 	VkContext& ctxt,
@@ -126,8 +137,20 @@ SpriteInstance& SpriteSheet::getSprite(
 		throw std::out_of_range("Could not locate sprite ID");
 	}
 }
+const SpriteInstance& SpriteSheet::getSprite(
+	uint32_t id
+) const {
+	std::optional<uint32_t> location = getSpriteLocation(id);
 
-const std::vector<SpriteInstance>* SpriteSheet::getSprites() {
+	if (location.has_value()) {
+		return sprites[location.value()];
+	}
+	else {
+		throw std::out_of_range("Could not locate sprite ID");
+	}
+}
+
+const std::vector<SpriteInstance>* SpriteSheet::getSprites() const {
 	return &this->sprites;
 }
 

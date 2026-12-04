@@ -8,179 +8,382 @@
 #include "Vulkan/VkContext.h"
 #include "resources/Buffer.h"
 #include "types/CameraUBO.h"
+#include <array>
+#include <cstdint>
+#include <vector>
+#include <GLFW/glfw3.h>
+#include <glm/fwd.hpp>
+#include <types/SpriteInstance.h>
+#include <types/SpriteSheet.h>
+#include <vulkan/vulkan_core.h>
 
-#ifdef _WIN32
-#include <Windows.h>
-#endif
 
 namespace RendererTests {
+	class SpriteRendererTest : public ::testing::Test {
+	protected:
+		GLFWwindow* window = nullptr;
 
-class SpriteRendererTest : public ::testing::Test {
-protected:
-    GLFWwindow* window = nullptr;
+		VkContext ctxt;
+		RenderPassManager renderPassManager;
 
-    VkContext ctxt;
-    RenderPassManager renderPassManager;
+		std::unique_ptr<SpriteRenderer> spriteRenderer;
 
-    std::unique_ptr<SpriteRenderer> spriteRenderer;
+		std::array<
+			std::unique_ptr<Buffer>,
+			VkContext::MAX_FRAMES_IN_FLIGHT
+		> uniformBuffers;
 
-    std::array<
-        std::unique_ptr<Buffer>,
-        VkContext::MAX_FRAMES_IN_FLIGHT
-    > uniformBuffers;
+		uint32_t tempSheet = -1;
 
-    uint32_t tempSheet = -1;
+		void SetUp() override {
+			// GLFW initialization
+			ASSERT_TRUE(glfwInit());
 
-    void SetUp() override {
-        // GLFW initialization
-        ASSERT_TRUE(glfwInit());
+			glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
+			glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
 
-        glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-        glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
+			window = glfwCreateWindow(
+				800,
+				600,
+				"SpriteRenderer Tests",
+				nullptr,
+				nullptr
+			);
 
-        window = glfwCreateWindow(
-            800,
-            600,
-            "SpriteRenderer Tests",
-            nullptr,
-            nullptr
-        );
+			ASSERT_NE(window, nullptr);
 
-        ASSERT_NE(window, nullptr);
+			// Vulkan initialization
+			ctxt.initialize(window);
 
-        // Vulkan initialization
-        ctxt.initialize(window);
+			// Render pass initialization
+			renderPassManager.initialize(
+				ctxt.getDevice(),
+				ctxt.getSwapChainImageFormat()
+			);
 
-        // Render pass initialization
-        renderPassManager.initialize(
-            ctxt.getDevice(),
-            ctxt.getSwapChainImageFormat()
-        );
+			renderPassManager.getMainRenderPass();
 
-        renderPassManager.getMainRenderPass();
+			// Uniform buffers
+			createUniformBuffers();
 
-        // Uniform buffers
-        createUniformBuffers();
+			// Sprite renderer initialization
+			spriteRenderer = std::make_unique<SpriteRenderer>(
+				ctxt,
+				renderPassManager
+			);
 
-        // Sprite renderer initialization
-        spriteRenderer = std::make_unique<SpriteRenderer>(
-            ctxt,
-            renderPassManager
-        );
+			// Test sprite sheet
+			const std::vector<SpriteUV> atlasSprites = {
+				{ { 0.025f, 0.025f },{ 0.475f, 0.475f } },
+				{ { 0.525f, 0.025f },{ 0.975f, 0.475f } },
+				{ { 0.025f, 0.525f },{ 0.475f, 0.975f } },
+				{ { 0.525f, 0.525f },{ 0.975f, 0.975f } }
+			};
 
-        // Test sprite sheet
-        const std::vector<SpriteUV> atlasSprites = {
-            { { 0.025f, 0.025f },{ 0.475f, 0.475f } },
-            { { 0.525f, 0.025f },{ 0.975f, 0.475f } },
-            { { 0.025f, 0.525f },{ 0.475f, 0.975f } },
-            { { 0.525f, 0.525f },{ 0.975f, 0.975f } }
-        };
+			tempSheet = spriteRenderer->loadSpriteSheet(
+				"assets/sprites/test.png",
+				atlasSprites
+			);
 
-        tempSheet = spriteRenderer->loadSpriteSheet(
-            "assets/sprites/test.png",
-            atlasSprites
-        );
+			spriteRenderer->initialize(uniformBuffers);
+		}
 
-        spriteRenderer->initialize(uniformBuffers);
-    }
+		void TearDown() override {
+			if (spriteRenderer) {
+				spriteRenderer->cleanup();
+				spriteRenderer.reset();
+			}
 
-    void TearDown() override {
-        if (spriteRenderer) {
-            spriteRenderer->cleanup();
-            spriteRenderer.reset();
-        }
+			// Release uniform buffers
+			for (auto& buffer : uniformBuffers) {
+				buffer.reset();
+			}
 
-        // Release uniform buffers
-        for (auto& buffer : uniformBuffers) {
-            buffer.reset();
-        }
+			// Clean up remaining Vulkan resources
+			renderPassManager.cleanup();
+			ctxt.cleanup();
 
-        // Clean up remaining Vulkan resources
-        renderPassManager.cleanup();
-        ctxt.cleanup();
+			if (window) {
+				glfwDestroyWindow(window);
+				window = nullptr;
+			}
 
-        if (window) {
-            glfwDestroyWindow(window);
-            window = nullptr;
-        }
+			glfwTerminate();
+		}
 
-        glfwTerminate();
-    }
+		void createUniformBuffers() {
+			for (size_t i = 0; i < VkContext::MAX_FRAMES_IN_FLIGHT; i++) {
+				uniformBuffers[i] = std::make_unique<Buffer>(
+					ctxt,
+					sizeof(CameraUBO),
+					VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+					VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+					| VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
+				);
+			};
+		}
 
-    void createUniformBuffers() {
-        for (size_t i = 0; i < VkContext::MAX_FRAMES_IN_FLIGHT; i++) {
-            uniformBuffers[i] = std::make_unique<Buffer>(
-                ctxt,
-                sizeof(CameraUBO),
-                VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
-                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
-                | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
-            );
-        };
-    }
-};
+		SpriteInstance makeSprite(
+			glm::vec3 position = { 0.0f, 0.0f, 0.0f },
+			glm::vec2 scale = { 1.0f, 1.0f },
+			float rotation = 0.0f,
+			glm::vec4 tint = { 1.0f, 1.0f, 1.0f, 1.0f },
+			uint32_t spriteIndex = 0
+		) {
+			return { position, scale, rotation, tint, spriteIndex };
+		}
+	};
 
-TEST_F(SpriteRendererTest, initializesSuccessfully) {
-    EXPECT_NE(spriteRenderer, nullptr);
-}
+	TEST_F(SpriteRendererTest, initializesSuccessfully) {
+		EXPECT_NE(spriteRenderer, nullptr);
+	}
 
-TEST_F(SpriteRendererTest, addSprites) {
-    constexpr uint32_t columns = 10;
-    constexpr uint32_t rows = 10;
-    constexpr float spacing = 0.5f;
+	TEST_F(SpriteRendererTest, addSprites) {
+		constexpr uint32_t columns = 10;
+		constexpr uint32_t rows = 10;
+		constexpr float spacing = 0.5f;
 
-    const std::vector<glm::vec4> tints = {
-        { 1.0f, 0.5f, 0.5f, 1.0f }, // Pink
-        { 0.5f, 1.0f, 0.5f, 1.0f }, // Green
-        { 0.5f, 0.5f, 1.0f, 1.0f }, // Blue
-        { 1.0f, 1.0f, 0.5f, 1.0f }, // Yellow
-        { 1.0f, 0.5f, 1.0f, 1.0f }, // Purple
-        { 0.5f, 1.0f, 1.0f, 1.0f }, // Cyan
-    };
+		const std::vector<glm::vec4> tints = {
+			{ 1.0f, 0.5f, 0.5f, 1.0f }, // Pink
+			{ 0.5f, 1.0f, 0.5f, 1.0f }, // Green
+			{ 0.5f, 0.5f, 1.0f, 1.0f }, // Blue
+			{ 1.0f, 1.0f, 0.5f, 1.0f }, // Yellow
+			{ 1.0f, 0.5f, 1.0f, 1.0f }, // Purple
+			{ 0.5f, 1.0f, 1.0f, 1.0f }, // Cyan
+		};
 
-    //instances.reserve(columns * rows);
-    std::vector<SpriteInstance> expectedInstances;
-    for (uint32_t y = 0; y < rows; ++y) {
-        for (uint32_t x = 0; x < columns; ++x) {
-            uint32_t index = y * columns + x;
+		//instances.reserve(columns * rows);
+		std::vector<SpriteInstance> expectedInstances;
+		for (uint32_t y = 0; y < rows; ++y) {
+			for (uint32_t x = 0; x < columns; ++x) {
+				uint32_t index = y * columns + x;
 
-            glm::vec4 tint = index < 4
-                ? glm::vec4(1.0f)
-                : tints[(static_cast<unsigned long long>(index) - 4) % tints.size()];
+				glm::vec4 tint = index < 4
+					? glm::vec4(1.0f)
+					: tints[(static_cast<unsigned long long>(index) - 4) % tints.size()];
 
-            SpriteInstance instance = {
-                    { 4.0f + x * spacing, 1.0f + y * spacing, 0.5f },
-                    { 0.5f, 0.5f },
-                    0.0f,
-                    tint,
-                    index % 4
-            };
+				SpriteInstance instance = {
+						{ 4.0f + x * spacing, 1.0f + y * spacing, 0.5f },
+						{ 0.5f, 0.5f },
+						0.0f,
+						tint,
+						index % 4
+				};
 
-            expectedInstances.push_back(instance);
+				expectedInstances.push_back(instance);
 
-            auto sprite = spriteRenderer->addSprite(
-                tempSheet,
-                instance
-            );
-            EXPECT_EQ(sprite.sheetIndex, 0);
-            EXPECT_EQ(sprite.spriteLocation, index);
-        }
-    }
+				auto sprite = spriteRenderer->addSprite(
+					tempSheet,
+					instance
+				);
+				EXPECT_EQ(sprite.sheetIndex, 0);
+				EXPECT_EQ(sprite.sheetID, index);
+			}
+		}
 
-    auto batchCount = spriteRenderer->getBatchAmount(
-        0
-    );
-    EXPECT_EQ(expectedInstances.size(), batchCount);
-    auto batch = spriteRenderer->getBatch(
-        0
-    );
+		auto batchCount = spriteRenderer->getBatchAmount(
+			0
+		);
+		EXPECT_EQ(expectedInstances.size(), batchCount);
+		auto batch = spriteRenderer->getBatch(
+			0
+		);
 
-    ASSERT_NE(batch, nullptr);
+		ASSERT_NE(batch, nullptr);
 
-    for (size_t j = 0; j < batchCount; ++j) {
-        EXPECT_EQ(expectedInstances[j], batch->at(j));
-    }
-}
+		for (size_t j = 0; j < batchCount; ++j) {
+			EXPECT_EQ(expectedInstances[j], batch->at(j));
+		}
+	}
 
+	//TEST_F(SpriteRendererTest, deleteSprites) {
+	//	
+	//}
+
+	//TEST_F(SpriteRendererTest, addSecondSheet) {
+
+	//}
+	TEST_F(SpriteRendererTest, deleteSprites) {
+		const std::vector<SpriteInstance> instances = {
+			makeSprite({ 1.0f, 1.0f, 0.0f }),
+			makeSprite({ 2.0f, 2.0f, 0.0f }),
+			makeSprite({ 3.0f, 3.0f, 0.0f }),
+			makeSprite({ 4.0f, 4.0f, 0.0f })
+		};
+
+		std::vector<SpriteID> ids;
+		for (const auto& instance : instances) {
+			ids.push_back(spriteRenderer->addSprite(tempSheet, instance));
+		}
+
+		// Delete a sprite in the middle.
+		ASSERT_TRUE(spriteRenderer->deleteSprite(ids[1]));
+
+		auto batch = spriteRenderer->getBatch(tempSheet);
+		ASSERT_NE(batch, nullptr);
+		ASSERT_EQ(batch->size(), 3);
+
+		EXPECT_EQ(batch->at(0), instances[0]);
+		EXPECT_EQ(batch->at(1), instances[3]);
+		EXPECT_EQ(batch->at(2), instances[2]);
+
+		// Deleting the same ID again should fail.
+		EXPECT_FALSE(spriteRenderer->deleteSprite(ids[1]));
+
+		// The other IDs must remain valid after compaction.
+		EXPECT_TRUE(spriteRenderer->deleteSprite(ids[0]));
+		EXPECT_TRUE(spriteRenderer->deleteSprite(ids[3]));
+		EXPECT_TRUE(spriteRenderer->deleteSprite(ids[2]));
+
+		ASSERT_TRUE(spriteRenderer->getBatchAmount(tempSheet).has_value());
+		EXPECT_EQ(spriteRenderer->getBatchAmount(tempSheet).value(), 0);
+	}
+
+	TEST_F(SpriteRendererTest, deleteFirstSprite) {
+		const auto first = makeSprite({ 1.0f, 0.0f, 0.0f });
+		const auto second = makeSprite({ 2.0f, 0.0f, 0.0f });
+		const auto third = makeSprite({ 3.0f, 0.0f, 0.0f });
+
+		const auto firstID = spriteRenderer->addSprite(tempSheet, first);
+		const auto secondID = spriteRenderer->addSprite(tempSheet, second);
+		const auto thirdID = spriteRenderer->addSprite(tempSheet, third);
+
+		ASSERT_TRUE(spriteRenderer->deleteSprite(firstID));
+
+		const auto batch = spriteRenderer->getBatch(tempSheet);
+		ASSERT_NE(batch, nullptr);
+		ASSERT_EQ(batch->size(), 2);
+
+		EXPECT_EQ(batch->at(0), third);
+		EXPECT_EQ(batch->at(1), second);
+
+		EXPECT_TRUE(spriteRenderer->deleteSprite(secondID));
+		ASSERT_EQ(batch->size(), 1);
+		EXPECT_TRUE(spriteRenderer->deleteSprite(thirdID));
+		ASSERT_EQ(batch->size(), 0);
+	}
+
+	TEST_F(SpriteRendererTest, deleteOnlySprite) {
+		const auto instance = makeSprite();
+		const auto id = spriteRenderer->addSprite(tempSheet, instance);
+
+		ASSERT_TRUE(spriteRenderer->deleteSprite(id));
+
+		const auto batchAmount = spriteRenderer->getBatchAmount(tempSheet);
+		ASSERT_TRUE(batchAmount.has_value());
+		EXPECT_EQ(batchAmount.value(), 0);
+
+		const auto batch = spriteRenderer->getBatch(tempSheet);
+		ASSERT_NE(batch, nullptr);
+		EXPECT_TRUE(batch->empty());
+
+		EXPECT_FALSE(spriteRenderer->deleteSprite(id));
+	}
+
+	TEST_F(SpriteRendererTest, addAfterDeletionUsesNewID) {
+		const auto first = spriteRenderer->addSprite(
+			tempSheet, makeSprite({ 1.0f, 0.0f, 0.0f })
+		);
+		const auto second = spriteRenderer->addSprite(
+			tempSheet, makeSprite({ 2.0f, 0.0f, 0.0f })
+		);
+
+		ASSERT_TRUE(spriteRenderer->deleteSprite(first));
+
+		const auto third = spriteRenderer->addSprite(
+			tempSheet, makeSprite({ 3.0f, 0.0f, 0.0f })
+		);
+
+		EXPECT_EQ(third.sheetIndex, tempSheet);
+		EXPECT_EQ(third.sheetID, 2);
+		EXPECT_NE(third.sheetID, first.sheetID);
+		EXPECT_NE(third.sheetID, second.sheetID);
+
+		const auto batch = spriteRenderer->getBatch(tempSheet);
+		ASSERT_NE(batch, nullptr);
+		ASSERT_EQ(batch->size(), 2);
+
+		EXPECT_EQ(batch->at(0), second.sheetID == 1
+			? makeSprite({ 2.0f, 0.0f, 0.0f })
+			: SpriteInstance{});
+		EXPECT_EQ(batch->at(1), makeSprite({ 3.0f, 0.0f, 0.0f }));
+	}
+
+	TEST_F(SpriteRendererTest, addSecondSheet) {
+		const std::vector<SpriteUV> atlasSprites = {
+			{ { 0.0f, 0.0f },{ 1.0f, 1.0f } }
+		};
+
+		const uint32_t secondSheet = spriteRenderer->loadSpriteSheet(
+			"assets/sprites/test.png",
+			atlasSprites
+		);
+
+		EXPECT_EQ(secondSheet, 1);
+
+		const auto firstSprite = makeSprite({ 1.0f, 0.0f, 0.0f });
+		const auto secondSprite = makeSprite({ 2.0f, 0.0f, 0.0f });
+
+		const auto firstID = spriteRenderer->addSprite(tempSheet, firstSprite);
+		const auto secondID = spriteRenderer->addSprite(secondSheet, secondSprite);
+
+		EXPECT_EQ(firstID.sheetIndex, tempSheet);
+		EXPECT_EQ(secondID.sheetIndex, secondSheet);
+
+		// IDs are local to their respective sheets.
+		EXPECT_EQ(firstID.sheetID, secondID.sheetID);
+
+		const auto firstBatch = spriteRenderer->getBatch(tempSheet);
+		const auto secondBatch = spriteRenderer->getBatch(secondSheet);
+
+		ASSERT_NE(firstBatch, nullptr);
+		ASSERT_NE(secondBatch, nullptr);
+
+		ASSERT_EQ(firstBatch->size(), 1);
+		ASSERT_EQ(secondBatch->size(), 1);
+
+		EXPECT_EQ(firstBatch->at(0), firstSprite);
+		EXPECT_EQ(secondBatch->at(0), secondSprite);
+
+		// Deleting from one sheet must not affect the other.
+		ASSERT_TRUE(spriteRenderer->deleteSprite(firstID));
+
+		EXPECT_EQ(spriteRenderer->getBatchAmount(tempSheet).value(), 0);
+		EXPECT_EQ(spriteRenderer->getBatchAmount(secondSheet).value(), 1);
+		EXPECT_EQ(secondBatch->at(0), secondSprite);
+	}
+
+	TEST_F(SpriteRendererTest, emptyBatchForNewSheet) {
+		const std::vector<SpriteUV> atlasSprites = {
+			{ { 0.0f, 0.0f },{ 1.0f, 1.0f } }
+		};
+
+		const uint32_t secondSheet = spriteRenderer->loadSpriteSheet(
+			"assets/sprites/test.png",
+			atlasSprites
+		);
+
+		const auto amount = spriteRenderer->getBatchAmount(secondSheet);
+		ASSERT_TRUE(amount.has_value());
+		EXPECT_EQ(amount.value(), 0);
+
+		const auto batch = spriteRenderer->getBatch(secondSheet);
+		ASSERT_NE(batch, nullptr);
+		EXPECT_TRUE(batch->empty());
+	}
+
+	TEST_F(SpriteRendererTest, invalidSheetIndex) {
+		constexpr uint32_t invalidSheet = 999;
+
+		EXPECT_FALSE(
+			spriteRenderer->getBatchAmount(invalidSheet).has_value()
+		);
+
+		EXPECT_EQ(spriteRenderer->getBatch(invalidSheet), nullptr);
+
+		EXPECT_FALSE(
+			spriteRenderer->deleteSprite({ invalidSheet, 0 })
+		);
+	}
 }
 

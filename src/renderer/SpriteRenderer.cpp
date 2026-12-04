@@ -1,4 +1,5 @@
-#include <iostream>
+#include <memory>
+#include <stdexcept>
 #include <vector>
 
 #include "SpriteRenderer.h"
@@ -11,6 +12,12 @@
 #include <types/SpriteSheet.h>
 #include <optional>
 #include <cstdint>
+#include <Vulkan/VkContext.h>
+#include "RenderPassManager.h"
+#include <algorithm>
+#include <array>
+#include <resources/Buffer.h>
+#include <vulkan/vulkan_core.h>
 
 SpriteRenderer::SpriteRenderer(
 	VkContext& ctxt,
@@ -179,6 +186,15 @@ SpriteID SpriteRenderer::addSprite(
 		sheetIndex,
 		static_cast<uint32_t>(spriteLocation)
 	};
+}
+
+bool SpriteRenderer::deleteSprite(
+	SpriteID id
+) {
+	if (id.sheetIndex >= spriteSheets.size()) {
+		return false;
+	}
+	return spriteSheets[id.sheetIndex]->deleteSprite(id.sheetID);
 }
 
 std::optional<uint32_t> SpriteRenderer::getBatchAmount(

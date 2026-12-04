@@ -1,6 +1,5 @@
 #pragma once
 #define GLFW_INCLUDE_VULKAN
-#include <GLFW/glfw3.h>
 
 #include "Vulkan/VkContext.h"
 #include "RenderPassManager.h"
@@ -17,6 +16,7 @@
 #include <vulkan/vulkan_core.h>
 #include <cstdint>
 #include <array>
+#include <optional>
 
 /// @brief Subrenderer that
 /// allows 2d images to be rendered
@@ -75,7 +75,7 @@ public:
 	);
 
 	bool deleteSprite(
-		uint32_t sheetIndex
+		SpriteID id
 	);
 
 	std::optional<uint32_t> getBatchAmount(
