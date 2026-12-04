@@ -12,6 +12,11 @@
 #include "types/SpriteSheet.h"
 
 #include <memory>
+#include <vector>
+#include <string>
+#include <vulkan/vulkan_core.h>
+#include <cstdint>
+#include <array>
 
 /// @brief Subrenderer that
 /// allows 2d images to be rendered
@@ -127,7 +132,7 @@ private:
 
 	std::vector<std::unique_ptr<SpriteSheet>> spriteSheets;
 
-	std::vector<std::vector<SpriteInstance>> instanceBatches;
+	//std::vector<std::vector<SpriteInstance>> instanceBatches;
 
 
 	void createPipelineLayout();

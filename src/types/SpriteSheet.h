@@ -12,6 +12,7 @@
 #include "resources/Texture.h"
 #include "resources/Buffer.h"
 #include "types/SpriteInstance.h"
+#include <glm/fwd.hpp>
 
 struct SpriteUV {
 	glm::vec2 min;
@@ -81,6 +82,8 @@ public:
 	const SpriteInstance& getSprite(
 		uint32_t id
 	) const;
+
+	const std::vector<SpriteInstance>* getSprites();
 
 	/// @brief Gets index of id in instance vector.
 	/// @param id ID of sprite to find

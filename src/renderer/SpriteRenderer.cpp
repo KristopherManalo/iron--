@@ -7,6 +7,10 @@
 #include "types/Vertex.h"
 #include "types/SpriteInstance.h"
 #include "types/CameraUBO.h"
+#include <string>
+#include <types/SpriteSheet.h>
+#include <optional>
+#include <cstdint>
 
 SpriteRenderer::SpriteRenderer(
 	VkContext& ctxt,
@@ -69,7 +73,6 @@ void SpriteRenderer::cleanup() {
 	instanceBuffers.clear();
 
 	// CPU-side instance batches
-	instanceBatches.clear();
 
 	// Sprite sheets (textures and atlas buffers)
 	spriteSheets.clear();
@@ -100,10 +103,10 @@ void SpriteRenderer::draw(
 		sheetIndex < spriteSheets.size();
 		++sheetIndex) {
 		
-		auto& batch = instanceBatches[sheetIndex];
+		auto batch = spriteSheets[sheetIndex]->getSprites();
 
 		// if sheet has no sprites
-		if (batch.empty()) {
+		if (batch->empty()) {
 			continue;
 		}
 
@@ -144,7 +147,7 @@ void SpriteRenderer::draw(
 		vkCmdDrawIndexed(
 			commandBuffer,
 			6,
-			static_cast<uint32_t>(batch.size()),
+			static_cast<uint32_t>(batch->size()),
 			0,
 			0,
 			0
@@ -163,7 +166,6 @@ uint32_t SpriteRenderer::loadSpriteSheet(
 			sprites
 		)
 	);
-	instanceBatches.emplace_back();
 	return static_cast<uint32_t>(spriteSheets.size() - 1);
 }
 
@@ -171,29 +173,32 @@ SpriteID SpriteRenderer::addSprite(
 	uint32_t sheetIndex,
 	const SpriteInstance& instance
 ) {
-	instanceBatches[sheetIndex].push_back(instance);
+	uint32_t spriteLocation 
+		= spriteSheets[sheetIndex]->addSprite(instance);
 	return SpriteID{ 
 		sheetIndex,
-		static_cast<uint32_t>(instanceBatches[sheetIndex].size() - 1)
+		static_cast<uint32_t>(spriteLocation)
 	};
 }
 
 std::optional<uint32_t> SpriteRenderer::getBatchAmount(
 	uint32_t sheetIndex
 ) const {
-	if (sheetIndex >= instanceBatches.size()) {
+	if (sheetIndex >= spriteSheets.size()) {
 		return std::nullopt;
 	}
-	return static_cast<uint32_t>(instanceBatches[sheetIndex].size());
+	return static_cast<uint32_t>(
+		spriteSheets[sheetIndex]->getInstanceCount()
+	);
 }
 
 const std::vector<SpriteInstance>* SpriteRenderer::getBatch(
 	uint32_t sheetIndex
 ) const {
-	if (sheetIndex >= instanceBatches.size()) {
+	if (sheetIndex >= spriteSheets.size()) {
 		return nullptr;
 	}
-	return &instanceBatches[sheetIndex];
+	return spriteSheets[sheetIndex]->getSprites();
 }
 
 void SpriteRenderer::createPipelineLayout() {
@@ -838,16 +843,16 @@ void SpriteRenderer::createInstanceBuffers() {
 void SpriteRenderer::updateInstanceBuffers(
 	uint32_t currentFrame
 ) {
-	for (size_t i = 0; i < instanceBatches.size(); ++i) {
-		auto& batch = instanceBatches[i];
+	for (size_t i = 0; i < spriteSheets.size(); ++i) {
+		auto batch = spriteSheets[i]->getSprites();
 
-		if (batch.empty()) {
+		if (batch->empty()) {
 			continue;
 		}
 
 		instanceBuffers[i][currentFrame]->write(
-			batch.data(),
-			batch.size() * sizeof(SpriteInstance),
+			batch->data(),
+			batch->size() * sizeof(SpriteInstance),
 			0
 		);
 	}

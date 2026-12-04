@@ -127,6 +127,10 @@ SpriteInstance& SpriteSheet::getSprite(
 	}
 }
 
+const std::vector<SpriteInstance>* SpriteSheet::getSprites() {
+	return &this->sprites;
+}
+
 std::optional<uint32_t> SpriteSheet::getSpriteLocation(
 	uint32_t id
 ) const {
