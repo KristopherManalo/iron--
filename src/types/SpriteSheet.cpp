@@ -11,6 +11,7 @@
 #include <resources/Buffer.h>
 #include <resources/Texture.h>
 #include "SpriteInstance.h"
+#include "SpriteUV.h"
 #include <Vulkan/VkContext.h>
 #include <vulkan/vulkan_core.h>
 

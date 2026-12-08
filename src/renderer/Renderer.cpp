@@ -3,6 +3,17 @@
 #include <iostream>
 #include <chrono>
 #include "scene/Camera.h"
+#include <cstdint>
+#include <memory>
+#include <vector>
+#include <GLFW/glfw3.h>
+#include <glm/fwd.hpp>
+#include <resources/Buffer.h>
+#include <types/CameraUBO.h>
+#include <types/SpriteInstance.h>
+#include <types/SpriteSheet.h>
+#include <Vulkan/VkContext.h>
+#include <vulkan/vulkan_core.h>
 
 Renderer::Renderer() :
 	camera(16.0f, 9.0f),
@@ -33,11 +44,12 @@ void Renderer::initialize(const char progName[]) {
 	triangleRenderer.initialize();
 
 	const std::vector<SpriteUV> atlasSprites = {
-		{ { 0.025f, 0.025f },{ 0.475f, 0.475f } },
-		{ { 0.525f, 0.025f },{ 0.975f, 0.475f } },
-		{ { 0.025f, 0.525f },{ 0.475f, 0.975f } },
-		{ { 0.525f, 0.525f },{ 0.975f, 0.975f } }
+	{ { 0.02f, 0.02f },{ 0.48f, 0.48f } },
+	{ { 0.52f, 0.02f },{ 0.98f, 0.48f } },
+	{ { 0.02f, 0.52f },{ 0.48f, 0.98f } },
+	{ { 0.52f, 0.52f },{ 0.98f, 0.98f } }
 	};
+
 
 	uint32_t temp_sheet
 		= spriteRenderer.loadSpriteSheet(

@@ -66,12 +66,18 @@ add_library(imm_graphics STATIC
     src/renderer/SpriteRenderer.h
     src/renderer/SpriteRenderer.cpp
 
+    src/renderer/DebugOverlay.h
+    src/renderer/DebugOverlay.cpp
+
     src/types/SpriteSheet.h
     src/types/SpriteSheet.cpp
+    src/types/SpriteUV.h
+    src/types/SpriteUV.cpp
     src/types/SpriteInstance.h
     src/types/Vertex.h
     src/types/CameraUBO.h
-
+    src/types/BitmapFont.h
+    src/types/BitmapFont.cpp
 )
 
 target_include_directories(imm_graphics PUBLIC

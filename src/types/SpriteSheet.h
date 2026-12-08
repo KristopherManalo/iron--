@@ -11,13 +11,10 @@
 #include "resources/Texture.h"
 #include "resources/Buffer.h"
 #include "types/SpriteInstance.h"
+#include "types/SpriteUV.h"
 #include <glm/fwd.hpp>
 #include <vulkan/vulkan_core.h>
 
-struct SpriteUV {
-	glm::vec2 min;
-	glm::vec2 max;
-};
 
 class SpriteSheet {
 public:

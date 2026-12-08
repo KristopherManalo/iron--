@@ -9,6 +9,7 @@
 #include "types/Vertex.h"
 #include "types/SpriteInstance.h"
 #include "types/SpriteSheet.h"
+#include "types/SpriteUV.h"
 
 #include <memory>
 #include <vector>
@@ -17,6 +18,7 @@
 #include <cstdint>
 #include <array>
 #include <optional>
+#include <utility>
 
 /// @brief Subrenderer that
 /// allows 2d images to be rendered
@@ -64,6 +66,15 @@ public:
 		const std::string& texturePath,
 		const std::vector<SpriteUV>& sprites
 	);
+
+	/*
+	/// @brief Adds an already existing spritesheet.
+	/// @param sheet Existing sheet.
+	/// @return Sprite sheet index.
+	uint32_t addSpriteSheet(
+		std::unique_ptr<SpriteSheet> sheet 
+	);
+	*/
 
 	/// @brief Adds sprite to sprite sheet's instance.
 	/// @param sheetIndex Index of sprite sheet.

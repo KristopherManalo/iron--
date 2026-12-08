@@ -18,6 +18,8 @@
 #include <array>
 #include <resources/Buffer.h>
 #include <vulkan/vulkan_core.h>
+#include <utility>
+#include <types/SpriteUV.h>
 
 SpriteRenderer::SpriteRenderer(
 	VkContext& ctxt,
@@ -175,6 +177,14 @@ uint32_t SpriteRenderer::loadSpriteSheet(
 	);
 	return static_cast<uint32_t>(spriteSheets.size() - 1);
 }
+
+//uint32_t SpriteRenderer::addSpriteSheet(
+//	std::unique_ptr<SpriteSheet> sheet
+//) {
+//	spriteSheets.push_back(std::move(spriteSheets));
+//
+//	return static_cast<uint32_t>(spriteSheets.size() - 1);
+//}
 
 SpriteID SpriteRenderer::addSprite(
 	uint32_t sheetIndex,
