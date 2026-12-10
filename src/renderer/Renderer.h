@@ -13,13 +13,19 @@
 
 #include "types/CameraUBO.h"
 
-#include <glm/glm.hpp>
+#include <cstdint>
+#include <vector>
+#include <glm/fwd.hpp>
 
 #define DEFAULT_CLEAR_COLOR glm::vec4(0.05f, 0.05f, 0.08f, 1.0f)
 
 #pragma region sub-renderer includes
 #include "renderer/TriangleRenderer.h"
 #include "renderer/SpriteRenderer.h"
+#include "renderer/DebugOverlay.h"
+#include <array>
+#include <resources/Buffer.h>
+#include <vulkan/vulkan_core.h>
 #pragma endregion
 
 
@@ -66,6 +72,7 @@ private:
 
 	TriangleRenderer triangleRenderer;
 	SpriteRenderer spriteRenderer;
+	DebugOverlay debugOverlay;
 
 	std::vector<VkFramebuffer> swapChainFramebuffers;
 

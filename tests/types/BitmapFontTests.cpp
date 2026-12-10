@@ -39,13 +39,15 @@ namespace TypeTests {
 		return atlasSprites;
 	}
 
-	std::string alphabet =
+	constexpr char raw[] =
 		"ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 		"abcdefghijklmnopqrstuvwxyz"
 		"0123456789\0\0\0"
 		"!@#$%^&*()\0\0\0"
 		",./<>?;':\"\0\0\0"
 		"[]\\{}|-=_+`~\0";
+
+	std::string alphabet(raw, sizeof(raw) - 1);
 
 	TEST(BitmapFontTests, initWithUVs) {
 		std::unique_ptr<BitmapFont> font;
@@ -77,6 +79,7 @@ namespace TypeTests {
 
 		for (uint32_t i = 0; i < alphabet.size(); ++i) {
 			char tmp = alphabet[i];
+			if (tmp == '\0') continue;
 			EXPECT_EQ(
 				font->getGlyphIndex(tmp),
 				i
@@ -112,6 +115,7 @@ namespace TypeTests {
 
 		for (uint32_t i = 0; i < alphabet.size(); ++i) {
 			char tmp = alphabet[i];
+			if (tmp == '\0') continue;
 			EXPECT_EQ(
 				font->getGlyphIndex(tmp),
 				i

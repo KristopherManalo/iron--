@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <types/SpriteUV.h>
 #include <optional>
+#include <cstdio>
 
 BitmapFont::~BitmapFont() {
 	this->cleanup();
@@ -17,9 +18,11 @@ BitmapFont::BitmapFont(
 	uint32_t sheetIndex,
 	const std::vector<SpriteUV>& sprites
 ) {
+	printf("characters size: %d", characters.size());
 	for (size_t i = 0; i < characters.size(); ++i) {
 		if (characters[i] == '\0')
 			continue;
+		if (characters[i] == '!') printf("%c\n", characters[i]);
 		characterMap[characters[i]] = i;
 	}
 	spriteSheetIndex = sheetIndex;

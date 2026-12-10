@@ -17,7 +17,10 @@ struct Glyph {
 	float advance;
 };
 
-/// @brief Contains metadata about a font sprite sheet
+/// @brief Contains metadata about a font sprite sheet.
+///
+/// Requires spritesheet already being registered
+/// by sprite renderer.
 class BitmapFont {
 public:
 	/// @brief Create metadata with SpriteUV Vector

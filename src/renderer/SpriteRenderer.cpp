@@ -48,6 +48,7 @@ void SpriteRenderer::initialize(
 }
 
 void SpriteRenderer::cleanup() {
+	vkDeviceWaitIdle(ctxt.getDevice());
 	VkDevice device = ctxt.getDevice();
 
 	// Graphics pipeline resources
@@ -479,26 +480,34 @@ void SpriteRenderer::createDescriptorSetLayout() {
 }
 
 void SpriteRenderer::createDescriptorPool() {
+	const uint32_t totalSets =
+		static_cast<uint32_t>(spriteSheets.size()) *
+		ctxt.MAX_FRAMES_IN_FLIGHT;
+
 	std::array<VkDescriptorPoolSize, 3> poolSizes{
 		// Sprite texture descriptors
 		VkDescriptorPoolSize{
 			.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-			.descriptorCount = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
+			//.descriptorCount = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
+			.descriptorCount = totalSets,
 		},
 		// Camera UBO descriptors
 		VkDescriptorPoolSize{
 			.type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-			.descriptorCount = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
+			//.descriptorCount = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
+			.descriptorCount = totalSets,
 		},
 		VkDescriptorPoolSize{
 			.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
-			.descriptorCount = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
+			//.descriptorCount = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
+			.descriptorCount = totalSets,
 		}
 	};
 
 	VkDescriptorPoolCreateInfo poolInfo{
 		.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-		.maxSets = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
+		//.maxSets = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
+		.maxSets = totalSets,
 		.poolSizeCount = static_cast<uint32_t>(poolSizes.size()),
 		.pPoolSizes = poolSizes.data(),
 	};
@@ -507,7 +516,8 @@ void SpriteRenderer::createDescriptorPool() {
 		ctxt.getDevice(),
 		&poolInfo, 
 		nullptr, 
-		&descriptorPool) != VK_SUCCESS) {
+		&descriptorPool
+	) != VK_SUCCESS) {
 		throw std::runtime_error("Failed to create descriptor pool");
 	}
 }

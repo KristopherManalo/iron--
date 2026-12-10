@@ -14,11 +14,14 @@
 #include <types/SpriteSheet.h>
 #include <Vulkan/VkContext.h>
 #include <vulkan/vulkan_core.h>
+#include <string>
+#include <types/SpriteUV.h>
 
 Renderer::Renderer() :
 	camera(16.0f, 9.0f),
 	triangleRenderer(ctxt, renderPassManager),
-	spriteRenderer(ctxt, renderPassManager) {
+	spriteRenderer(ctxt, renderPassManager),
+	debugOverlay(ctxt, spriteRenderer) {
 }
 
 void Renderer::initialize(const char progName[]) {
@@ -55,6 +58,20 @@ void Renderer::initialize(const char progName[]) {
 		= spriteRenderer.loadSpriteSheet(
 		"assets/sprites/test.png",
 		atlasSprites
+	);
+	constexpr char raw[] =
+		"ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+		"abcdefghijklmnopqrstuvwxyz"
+		"0123456789\0\0\0"
+		"!@#$%^&*()\0\0\0"
+		",./<>?;':\"\0\0\0"
+		"[]\\{}|-=_+`~\0";
+	std::string alphabet(raw, sizeof(raw) - 1);
+	std::string path = "assets/sprites/font[temp].png";
+	debugOverlay.loadFont(
+		path,
+		generateGridUVs(444, 274, 32, 32, 1, 1),
+		alphabet
 	);
 	spriteRenderer.initialize(
 		uniformBuffers
@@ -395,6 +412,13 @@ void Renderer::recordCommandBuffer(
 	// Future:
 	// meshRenderer.draw(commandBuffer);
 	triangleRenderer.draw(commandBuffer);
+	//spriteRenderer.draw(commandBuffer, currentFrame);
+
+	debugOverlay.print(
+		"test: Hello World!", 
+		{ 0.5, 0.5 }
+	);
+	debugOverlay.draw();
 	spriteRenderer.draw(commandBuffer, currentFrame);
 
 	vkCmdEndRenderPass(commandBuffer);

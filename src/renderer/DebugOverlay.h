@@ -8,6 +8,7 @@
 #include <types/SpriteUV.h>
 #include <Vulkan/VkContext.h>
 #include <memory>
+#include <types/SpriteInstance.h>
 
 class DebugOverlay {
 public:
@@ -17,7 +18,6 @@ public:
 	);
 
 	~DebugOverlay();
-
 
 	void loadFont(
 		std::string& path,
@@ -38,5 +38,6 @@ private:
 	SpriteRenderer& renderer;
 	std::unique_ptr<BitmapFont> font;
 
+	std::vector<SpriteID> glyphIDs;
 	std::vector<SpriteInstance> instances;
 };
