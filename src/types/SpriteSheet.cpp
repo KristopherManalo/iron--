@@ -151,7 +151,7 @@ const SpriteInstance& SpriteSheet::getSprite(
 	}
 }
 
-const std::vector<SpriteInstance>* SpriteSheet::getSprites() const {
+std::vector<SpriteInstance>* SpriteSheet::getSprites() {
 	return &this->sprites;
 }
 

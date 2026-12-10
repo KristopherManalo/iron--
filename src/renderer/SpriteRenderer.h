@@ -51,6 +51,12 @@ public:
 		uint32_t currentFrame
 	);
 
+	void drawScreenSpace(
+		VkCommandBuffer commandBuffer,
+		uint32_t currentFrame,
+		uint32_t sheetIndex
+	);
+
 	/// @brief Updates the instance buffers for the current frame.
 	/// @param currentFrame The index of the current frame.
 	void updateInstanceBuffers(
@@ -89,6 +95,8 @@ public:
 		SpriteID id
 	);
 
+	SpriteInstance* getSprite(SpriteID id);
+
 	std::optional<uint32_t> getBatchAmount(
 		uint32_t sheetIndex
 	) const;
@@ -115,8 +123,6 @@ private:
 	};
 	static constexpr VkDeviceSize bufferSize = sizeof(indices);
 
-
-
 	VkPipeline graphicsPipeline = VK_NULL_HANDLE;
 	VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
 
@@ -129,6 +135,7 @@ private:
 		>
 	> descriptorSets;
 
+
 	std::unique_ptr<Buffer> vertexBuffer;
 	std::unique_ptr<Buffer> indexBuffer;
 	uint32_t indexCount = 0;
@@ -139,7 +146,18 @@ private:
 	>> instanceBuffers;
 	uint32_t instanceCount = 0;
 
-	std::unique_ptr<Texture> texture;
+	VkPipeline screenSpacePipeline = VK_NULL_HANDLE;
+	VkPipelineLayout screenSpacePipelineLayout = VK_NULL_HANDLE;
+
+	std::array<
+		std::unique_ptr<Buffer>,
+		VkContext::MAX_FRAMES_IN_FLIGHT
+	> screenSpaceUniformBuffers;
+
+	std::vector<std::array<
+		VkDescriptorSet,
+		VkContext::MAX_FRAMES_IN_FLIGHT
+	>> screenSpaceDescriptorSets;
 
 	std::vector<std::unique_ptr<SpriteSheet>> spriteSheets;
 
@@ -155,6 +173,13 @@ private:
 		const std::array<std::unique_ptr<Buffer>, 
 			VkContext::MAX_FRAMES_IN_FLIGHT>&
 	);
+
+	void createScreenSpacePipelineLayout();
+	void createScreenSpacePipeline();
+
+	//void createScreenSpaceDescriptorSetLayout();
+	//void createScreenSpaceDescriptorPool();
+	void createScreenSpaceDescriptorSets();
 
 	void copyBuffer(
 		VkBuffer srcBuffer,

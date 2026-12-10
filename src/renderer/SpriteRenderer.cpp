@@ -208,6 +208,24 @@ bool SpriteRenderer::deleteSprite(
 	return spriteSheets[id.sheetIndex]->deleteSprite(id.sheetID);
 }
 
+SpriteInstance* SpriteRenderer::getSprite(SpriteID id) {
+	if (id.sheetIndex >= spriteSheets.size()) {
+		return nullptr;
+	}
+
+	auto location = spriteSheets[id.sheetIndex]->getSpriteLocation(
+		id.sheetID
+	);
+
+	if (!location.has_value()) {
+		return nullptr;
+	}
+
+	auto batch = spriteSheets[id.sheetIndex]->getSprites();
+
+	return (&batch->at(*location));
+}
+
 std::optional<uint32_t> SpriteRenderer::getBatchAmount(
 	uint32_t sheetIndex
 ) const {
@@ -243,6 +261,7 @@ void SpriteRenderer::createPipelineLayout() {
 	) != VK_SUCCESS) {
 		throw std::runtime_error("Failed to create pipeline layout");
 	}
+
 }
 
 void SpriteRenderer::createGraphicsPipeline() {

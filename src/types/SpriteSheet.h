@@ -80,7 +80,7 @@ public:
 		uint32_t id
 	) const;
 
-	const std::vector<SpriteInstance>* getSprites() const;
+	std::vector<SpriteInstance>* getSprites();
 
 	/// @brief Gets index of id in instance vector.
 	/// @param id ID of sprite to find

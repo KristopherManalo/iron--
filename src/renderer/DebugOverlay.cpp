@@ -82,21 +82,14 @@ void DebugOverlay::print(
 }
 
 void DebugOverlay::draw() {
-	//if (instances.empty()) return;
-
-	//for (SpriteInstance instance : instances) {
-	//	renderer.addSprite(
-	//		font->getSpriteSheetIndex(),
-	//		instance
-	//	);
-	//}
-
-	//instances.clear();
 	const uint32_t sheetIndex = font->getSpriteSheetIndex();
 
 	for (size_t i = 0; i < instances.size(); ++i) {
 		if (i < glyphIDs.size()) {
-			
+			SpriteInstance* sprite = renderer.getSprite(glyphIDs[i]);
+			if (sprite) {
+				*sprite = instances[i];
+			}
 		}
 		else {
 			glyphIDs.push_back(
