@@ -1,5 +1,5 @@
 add_executable(RendererTests
-    "renderer/SpriteRendererTests.cpp"
+    renderer/SpriteRendererTests.cpp
 )
 
 target_link_libraries(RendererTests PRIVATE
@@ -8,13 +8,16 @@ target_link_libraries(RendererTests PRIVATE
 )
 
 add_executable(TypesTests
-    "types/SpriteSheetTests.cpp"
+    types/SpriteSheetTests.cpp
+    types/SpriteUVTests.cpp
+    types/BitmapFontTests.cpp
 )
 
 target_link_libraries(TypesTests PRIVATE
     GTest::gtest_main
     imm_graphics
 )
+
 
 # Ensure shaders are compiled before running/building tests
 add_dependencies(RendererTests

@@ -1,5 +1,7 @@
 #include "Application/Application.h"
 #include <iostream>
+#include <cstdlib>
+#include <exception>
 
 int main() {
 	Application app;

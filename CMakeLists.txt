@@ -30,6 +30,7 @@ add_library(imm_core STATIC
     src/scene/Camera.cpp
 
     src/misc/stb_image.cpp
+
 )
 
 target_include_directories(imm_core PUBLIC
@@ -66,12 +67,18 @@ add_library(imm_graphics STATIC
     src/renderer/SpriteRenderer.h
     src/renderer/SpriteRenderer.cpp
 
+    src/renderer/DebugOverlay.h
+    src/renderer/DebugOverlay.cpp
+
     src/types/SpriteSheet.h
     src/types/SpriteSheet.cpp
+    src/types/SpriteUV.h
+    src/types/SpriteUV.cpp
     src/types/SpriteInstance.h
     src/types/Vertex.h
     src/types/CameraUBO.h
-
+    src/types/BitmapFont.h
+    src/types/BitmapFont.cpp
 )
 
 target_include_directories(imm_graphics PUBLIC
@@ -99,6 +106,11 @@ add_executable(iron--
 
 target_link_libraries(iron-- PRIVATE
     imm_graphics
+)
+
+target_compile_definitions(iron-- PRIVATE
+    GLM_FORCE_RADIANS
+    GLM_FORCE_DEPTH_ZERO_TO_ONE
 )
 
 # ------------------------------------------------------

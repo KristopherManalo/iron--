@@ -9,6 +9,7 @@
 #include "types/Vertex.h"
 #include "types/SpriteInstance.h"
 #include "types/SpriteSheet.h"
+#include "types/SpriteUV.h"
 
 #include <memory>
 #include <vector>
@@ -17,6 +18,7 @@
 #include <cstdint>
 #include <array>
 #include <optional>
+#include <utility>
 
 /// @brief Subrenderer that
 /// allows 2d images to be rendered
@@ -35,7 +37,10 @@ public:
 	void initialize(
 		const std::array<std::unique_ptr<Buffer>, 
 			VkContext::MAX_FRAMES_IN_FLIGHT>&
-			uniformBuffers
+			worldUniformBuffers,
+		const std::array<std::unique_ptr<Buffer>,
+			VkContext::MAX_FRAMES_IN_FLIGHT>&
+			screenUniformBuffers
 	);
 
 	/// @brief Cleans any class variables
@@ -49,6 +54,12 @@ public:
 		uint32_t currentFrame
 	);
 
+	void drawScreenSpace(
+		VkCommandBuffer commandBuffer,
+		uint32_t currentFrame,
+		uint32_t sheetIndex
+	);
+
 	/// @brief Updates the instance buffers for the current frame.
 	/// @param currentFrame The index of the current frame.
 	void updateInstanceBuffers(
@@ -59,11 +70,22 @@ public:
 	/// and returns what index to write instances into.
 	/// @param texturePath File path to sprite sheet.
 	/// @param sprites UV definitions of sprites.
+	/// @param space The space the sprite will render to
 	/// @return Sprite sheet index.
 	uint32_t loadSpriteSheet(
 		const std::string& texturePath,
-		const std::vector<SpriteUV>& sprites
+		const std::vector<SpriteUV>& sprites,
+		RenderSpace space
 	);
+
+	/*
+	/// @brief Adds an already existing spritesheet.
+	/// @param sheet Existing sheet.
+	/// @return Sprite sheet index.
+	uint32_t addSpriteSheet(
+		std::unique_ptr<SpriteSheet> sheet 
+	);
+	*/
 
 	/// @brief Adds sprite to sprite sheet's instance.
 	/// @param sheetIndex Index of sprite sheet.
@@ -77,6 +99,8 @@ public:
 	bool deleteSprite(
 		SpriteID id
 	);
+
+	SpriteInstance* getSprite(SpriteID id);
 
 	std::optional<uint32_t> getBatchAmount(
 		uint32_t sheetIndex
@@ -104,10 +128,9 @@ private:
 	};
 	static constexpr VkDeviceSize bufferSize = sizeof(indices);
 
-
-
 	VkPipeline graphicsPipeline = VK_NULL_HANDLE;
 	VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
+	VkPipeline screenSpacePipeline = VK_NULL_HANDLE;
 
 	VkDescriptorSetLayout descriptorSetLayout = VK_NULL_HANDLE;
 	VkDescriptorPool descriptorPool = VK_NULL_HANDLE;
@@ -117,6 +140,7 @@ private:
 		VkContext::MAX_FRAMES_IN_FLIGHT
 		>
 	> descriptorSets;
+
 
 	std::unique_ptr<Buffer> vertexBuffer;
 	std::unique_ptr<Buffer> indexBuffer;
@@ -128,7 +152,10 @@ private:
 	>> instanceBuffers;
 	uint32_t instanceCount = 0;
 
-	std::unique_ptr<Texture> texture;
+	std::vector<std::array<
+		VkDescriptorSet,
+		VkContext::MAX_FRAMES_IN_FLIGHT
+	>> screenSpaceDescriptorSets;
 
 	std::vector<std::unique_ptr<SpriteSheet>> spriteSheets;
 
@@ -142,6 +169,16 @@ private:
 	void createDescriptorPool();
 	void createDescriptorSets(
 		const std::array<std::unique_ptr<Buffer>, 
+			VkContext::MAX_FRAMES_IN_FLIGHT>&
+	);
+
+	void createScreenSpacePipelineLayout();
+	void createScreenSpacePipeline();
+
+	//void createScreenSpaceDescriptorSetLayout();
+	//void createScreenSpaceDescriptorPool();
+	void createScreenSpaceDescriptorSets(
+		const std::array<std::unique_ptr<Buffer>,
 			VkContext::MAX_FRAMES_IN_FLIGHT>&
 	);
 

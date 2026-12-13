@@ -1,18 +1,35 @@
 #include "Renderer.h"
 #include <stdexcept>
-#include <iostream>
-#include <chrono>
 #include "scene/Camera.h"
+#include <cstdint>
+#include <memory>
+#include <vector>
+#include <GLFW/glfw3.h>
+#include <glm/fwd.hpp>
+#include <resources/Buffer.h>
+#include <types/CameraUBO.h>
+#include <types/SpriteInstance.h>
+#include <types/SpriteSheet.h>
+#include <Vulkan/VkContext.h>
+#include <vulkan/vulkan_core.h>
+#include <string>
+#include <types/SpriteUV.h>
+#include <utility>
+#include <glm/gtc/matrix_transform.hpp>
 
 Renderer::Renderer() :
 	camera(16.0f, 9.0f),
 	triangleRenderer(ctxt, renderPassManager),
-	spriteRenderer(ctxt, renderPassManager) {
+	spriteRenderer(ctxt, renderPassManager),
+	debugOverlay(ctxt, spriteRenderer) {
 }
 
-void Renderer::initialize(const char progName[]) {
+void Renderer::initialize(
+	const char progName[]
+) {
 	initWindow(progName);
 	ctxt.initialize(window.get());
+
 
 	renderPassManager.initialize(
 		ctxt.getDevice(),
@@ -33,20 +50,47 @@ void Renderer::initialize(const char progName[]) {
 	triangleRenderer.initialize();
 
 	const std::vector<SpriteUV> atlasSprites = {
-		{ { 0.025f, 0.025f },{ 0.475f, 0.475f } },
-		{ { 0.525f, 0.025f },{ 0.975f, 0.475f } },
-		{ { 0.025f, 0.525f },{ 0.475f, 0.975f } },
-		{ { 0.525f, 0.525f },{ 0.975f, 0.975f } }
+	{ { 0.02f, 0.02f },{ 0.48f, 0.48f } },
+	{ { 0.52f, 0.02f },{ 0.98f, 0.48f } },
+	{ { 0.02f, 0.52f },{ 0.48f, 0.98f } },
+	{ { 0.52f, 0.52f },{ 0.98f, 0.98f } }
 	};
 
-	uint32_t temp_sheet
-		= spriteRenderer.loadSpriteSheet(
-		"assets/sprites/test.png",
-		atlasSprites
+
+	uint32_t temp_sheet = 
+		spriteRenderer.loadSpriteSheet(
+			"assets/sprites/test.png",
+			atlasSprites,
+			RenderSpace::World
+		);
+	const std::vector<SpriteUV> mamboUV = { 
+		{ { 0.0f, 0.0f },{ 1.0f, 1.0f } }
+	};
+	uint32_t mambo =
+		spriteRenderer.loadSpriteSheet(
+			"assets/mambo.png",
+			mamboUV,
+			RenderSpace::World
+		);
+	constexpr char raw[] =
+		"ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+		"abcdefghijklmnopqrstuvwxyz"
+		"0123456789\0\0\0"
+		"!@#$%^&*()\0\0\0"
+		",./<>?;':\"\0\0\0"
+		"[]\\{}|-=_+`~\0";
+	std::string alphabet(raw, sizeof(raw) - 1);
+	std::string path = "assets/sprites/font[temp].png";
+	debugOverlay.loadFont(
+		path,
+		generateGridUVs(444, 274, 32, 32, 1, 1),
+		alphabet
 	);
 	spriteRenderer.initialize(
-		uniformBuffers
+		uniformBuffers,
+		screenSpaceUniformBuffers
 	);
+
 	std::vector<SpriteInstance> instances;
 	constexpr uint32_t columns = 10;
 	constexpr uint32_t rows = 10;
@@ -83,6 +127,17 @@ void Renderer::initialize(const char progName[]) {
 			);
 		}
 	}
+
+	spriteRenderer.addSprite(
+		mambo,
+		{
+			{ 7.0f, 7.0f, 0.5 },
+			{1.0f, 1.0f},
+			0.0f,
+			{ 1.0f, 1.0f, 1.0f, 1.0f },
+			0
+		}
+	);
 }
 
 void Renderer::cleanup() {
@@ -129,6 +184,8 @@ void Renderer::recreateSwapChain() {
 		VK_NULL_HANDLE
 	);
 
+	resize({ static_cast<uint32_t>(width), static_cast<uint32_t>(height) });
+
 	framebufferResized = false;
 }
 
@@ -136,6 +193,21 @@ GLFWwindow* Renderer::getWindow() const {
 	return window.get();
 }
 
+void Renderer::setResizeCallback(ResizeCallback callback) {
+	onResizeCallback = std::move(callback);
+}
+
+void Renderer::setKeyCallback(KeyCallback callback) {
+	onKeyCallback = std::move(callback);
+}
+
+void Renderer::setFocusCallback(FocusCallback callback) {
+	onFocusCallback = std::move(callback);
+}
+
+void Renderer::setMoveCallback(MoveCallback callback) {
+	onMoveCallback = std::move(callback);
+}
 
 void Renderer::framebufferResizeCallback(
 	GLFWwindow* window,
@@ -146,8 +218,27 @@ void Renderer::framebufferResizeCallback(
 		glfwGetWindowUserPointer(window)
 	);
 
-	renderer->framebufferResized = true;
+	if (renderer) {
+		renderer->framebufferResized = true;
+	}
+
+	if (renderer->onResizeCallback) {
+		renderer->onResizeCallback(width, height);
+	}
 }
+
+bool Renderer::shouldClose() const {
+	return glfwWindowShouldClose(window.get());
+}
+
+void Renderer::setShouldClose() const {
+	glfwSetWindowShouldClose(window.get(), 1);
+}
+
+void Renderer::pollEvents() const {
+	glfwPollEvents();
+}
+
 
 void Renderer::createFramebuffers() {
 	const auto& imageViews = ctxt.getSwapChainImageViews();
@@ -259,6 +350,7 @@ void Renderer::drawFrame(
 		);
 	}
 
+
 	updateUniformBuffer(currentFrame);
 	
 	spriteRenderer.updateInstanceBuffers(currentFrame);
@@ -340,6 +432,43 @@ void Renderer::drawFrame(
 	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
 
+void Renderer::printAbsolute(
+	std::string text,
+	glm::vec3 pos,
+	glm::vec4 color
+) {
+	debugOverlay.print(
+		text,
+		pos,
+		color
+	);
+}
+
+void Renderer::printLeftAligned(
+	std::string text,
+	int row,
+	glm::vec4 color
+) {
+	//debugOverlay.print(text, position, color);
+	debugOverlay.printLeft(text, row, color);
+}
+
+void Renderer::printRightAligned(
+	std::string text,
+	int row,
+	glm::vec4 color
+) {
+	debugOverlay.printRight(text, row, color);
+}
+
+void Renderer::flush() {
+	debugOverlay.draw();
+}
+
+void Renderer::clearDebugText() {
+	debugOverlay.clear();
+}
+
 void Renderer::recordCommandBuffer(
 	VkCommandBuffer commandBuffer,
 	uint32_t imageIndex,
@@ -383,7 +512,28 @@ void Renderer::recordCommandBuffer(
 	// Future:
 	// meshRenderer.draw(commandBuffer);
 	triangleRenderer.draw(commandBuffer);
+
+	//if (showDebug) {
+	//	debugOverlay.print(
+	//		"Test: Hello World!", 
+	//		{ 30.0f, 30.0f }
+	//	);
+	//	debugOverlay.print(
+	//		"Test: Line 2",
+	//		{ 30.0f, 90.0f }
+	//	);
+	//	debugOverlay.draw();
+	//}
+	//else {
+	//	debugOverlay.clear();
+	//}
+
 	spriteRenderer.draw(commandBuffer, currentFrame);
+	spriteRenderer.drawScreenSpace(
+		commandBuffer,
+		currentFrame,
+		debugOverlay.getSheetIndex()
+	);
 
 	vkCmdEndRenderPass(commandBuffer);
 
@@ -403,8 +553,28 @@ void Renderer::createUniformBuffers() {
 			VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
 				| VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
 		);
+		screenSpaceUniformBuffers[i] = std::make_unique<Buffer>(
+			ctxt,
+			sizeof(CameraUBO),
+			VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+			VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+				| VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
+		);
+		CameraUBO ubo{
+			.view = glm::mat4(1.0f),
+			.projection = glm::ortho(
+				0.0f,
+				static_cast<float>(ctxt.getSwapChainExtent().width),
+				0.0f,
+				static_cast<float>(ctxt.getSwapChainExtent().height),
+				-1.0f,
+				1.0f
+			)
+		};
+		screenSpaceUniformBuffers[i]->write(&ubo, sizeof(ubo), 0);
 	};
 }
+
 void Renderer::updateUniformBuffer(
 	uint32_t currentFrame
 ) {
@@ -420,8 +590,33 @@ void Renderer::updateUniformBuffer(
 		0
 	);
 }
+
+void Renderer::updateScreenSpaceUniformBuffers() {
+	VkExtent2D extent = ctxt.getSwapChainExtent();
+
+	CameraUBO ubo{
+		.view = glm::mat4(1.0f),
+		.projection = glm::ortho(
+			0.0f,
+			static_cast<float>(extent.width),
+			0.0f,
+			static_cast<float>(extent.height),
+			-1.0f,
+			1.0f
+		)
+	};
+
+	for (auto& buffer : screenSpaceUniformBuffers) {
+		buffer->write(&ubo, sizeof(ubo), 0);
+	}
+}
+
 void Renderer::cleanupUniformBuffers() {
 	for (auto& buffer : uniformBuffers) {
+		buffer.reset();
+	}
+
+	for (auto& buffer : screenSpaceUniformBuffers) {
 		buffer.reset();
 	}
 }
@@ -449,6 +644,38 @@ void Renderer::initWindow(const char progName[]) {
 	glfwSetFramebufferSizeCallback(
 		window.get(),
 		framebufferResizeCallback
+	);
+
+	glfwSetKeyCallback(
+		window.get(),
+		[](GLFWwindow* win, int key, int scancode, int action, int mods) {
+			auto* renderer =
+				static_cast<Renderer*>(glfwGetWindowUserPointer(win));
+			if (renderer && renderer->onKeyCallback) {
+				renderer->onKeyCallback(key, scancode, action, mods);
+			}
+		}
+	);
+
+	glfwSetWindowFocusCallback(
+		window.get(),
+		[](GLFWwindow* win, int focused) {
+			auto* renderer =
+				static_cast<Renderer*>(glfwGetWindowUserPointer(win));
+			if(renderer && renderer->onFocusCallback) {
+				renderer->onFocusCallback(focused == GLFW_TRUE);
+			}
+		}
+	);
+
+	glfwSetWindowPosCallback(
+		window.get(),
+		[](GLFWwindow* win, int xpos, int ypos) {
+			auto* renderer = static_cast<Renderer*>(glfwGetWindowUserPointer(win));
+			if (renderer && renderer->onMoveCallback) {
+				renderer->onMoveCallback(xpos, ypos);
+			}
+		}
 	);
 }
 

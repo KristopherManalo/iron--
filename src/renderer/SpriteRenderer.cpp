@@ -18,6 +18,9 @@
 #include <array>
 #include <resources/Buffer.h>
 #include <vulkan/vulkan_core.h>
+#include <utility>
+#include <types/SpriteUV.h>
+#include <iostream>
 
 SpriteRenderer::SpriteRenderer(
 	VkContext& ctxt,
@@ -28,7 +31,10 @@ SpriteRenderer::SpriteRenderer(
 void SpriteRenderer::initialize(
 	const std::array<std::unique_ptr<Buffer>, 
 		VkContext::MAX_FRAMES_IN_FLIGHT>& 
-		uniformBuffers
+		worldUniformBuffers,
+	const std::array<std::unique_ptr<Buffer>, 
+		VkContext::MAX_FRAMES_IN_FLIGHT>& 
+		screenUniformBuffers
 ) {
 	createVertexBuffer();
 	createIndexBuffer();
@@ -38,11 +44,16 @@ void SpriteRenderer::initialize(
 	createDescriptorSetLayout();
 	createDescriptorPool();
 	createDescriptorSets(
-		uniformBuffers
+		worldUniformBuffers
+	);
+	createScreenSpaceDescriptorSets(
+		screenUniformBuffers
 	);
 
 	createPipelineLayout();
 	createGraphicsPipeline();
+
+	createScreenSpacePipeline();
 }
 
 void SpriteRenderer::cleanup() {
@@ -52,6 +63,15 @@ void SpriteRenderer::cleanup() {
 	if (graphicsPipeline != VK_NULL_HANDLE) {
 		vkDestroyPipeline(device, graphicsPipeline, nullptr);
 		graphicsPipeline = VK_NULL_HANDLE;
+	}
+
+	if (screenSpacePipeline != VK_NULL_HANDLE) {
+		vkDestroyPipeline(
+			ctxt.getDevice(),
+			screenSpacePipeline,
+			nullptr
+		);
+		screenSpacePipeline = VK_NULL_HANDLE;
 	}
 
 	if (pipelineLayout != VK_NULL_HANDLE) {
@@ -66,6 +86,7 @@ void SpriteRenderer::cleanup() {
 	}
 
 	descriptorSets.clear();
+	screenSpaceDescriptorSets.clear();
 
 	if (descriptorSetLayout != VK_NULL_HANDLE) {
 		vkDestroyDescriptorSetLayout(
@@ -110,6 +131,8 @@ void SpriteRenderer::draw(
 		sheetIndex < spriteSheets.size();
 		++sheetIndex) {
 		
+		if (spriteSheets[sheetIndex]->getRenderSpace()
+			!= RenderSpace::World) continue;
 		auto batch = spriteSheets[sheetIndex]->getSprites();
 
 		// if sheet has no sprites
@@ -153,7 +176,7 @@ void SpriteRenderer::draw(
 
 		vkCmdDrawIndexed(
 			commandBuffer,
-			6,
+			indexCount,
 			static_cast<uint32_t>(batch->size()),
 			0,
 			0,
@@ -162,19 +185,113 @@ void SpriteRenderer::draw(
 	}
 }
 
+void SpriteRenderer::drawScreenSpace(
+	VkCommandBuffer commandBuffer,
+	uint32_t currentFrame,
+	uint32_t sheetIndex
+) {
+	if (sheetIndex >= spriteSheets.size()) return;
+
+	if (spriteSheets[sheetIndex]->getRenderSpace()
+		!= RenderSpace::Screen) {
+		throw std::runtime_error("Attempting to draw a non-screen sprite");
+	}
+
+	const auto* batch = getBatch(sheetIndex);
+
+	if (!batch || batch->empty()) return;
+
+	VkViewport viewport{
+	.x = 0.0f,
+	.y = 0.0f,
+	.width = static_cast<float>(ctxt.getSwapChainExtent().width),
+	.height = static_cast<float>(ctxt.getSwapChainExtent().height),
+	.minDepth = 0.0f,
+	.maxDepth = 1.0f
+	};
+
+	VkRect2D scissor{
+		.offset = { 0, 0 },
+		.extent = ctxt.getSwapChainExtent()
+	};
+
+	vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+	vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+
+	vkCmdBindPipeline(
+		commandBuffer,
+		VK_PIPELINE_BIND_POINT_GRAPHICS,
+		screenSpacePipeline
+	);
+
+	vkCmdBindDescriptorSets(
+		commandBuffer,
+		VK_PIPELINE_BIND_POINT_GRAPHICS,
+		pipelineLayout,
+		0,
+		1,
+		&screenSpaceDescriptorSets[sheetIndex][currentFrame],
+		0,
+		nullptr
+	);
+
+	VkDeviceSize offsets[] = { 0, 0 };
+
+	VkBuffer buffers[] = {
+		vertexBuffer->get(),
+		instanceBuffers[sheetIndex][currentFrame]->get()
+	};
+
+	vkCmdBindVertexBuffers(
+		commandBuffer,
+		0,
+		2,
+		buffers,
+		offsets
+	);
+
+	vkCmdBindIndexBuffer(
+		commandBuffer,
+		indexBuffer->get(),
+		0,
+		VK_INDEX_TYPE_UINT16
+	);
+
+
+	vkCmdDrawIndexed(
+		commandBuffer,
+		indexCount,
+		static_cast<uint32_t>(batch->size()),
+		0,
+		0,
+		0
+	);
+}
+
 uint32_t SpriteRenderer::loadSpriteSheet(
 	const std::string& texturePath,
-	const std::vector<SpriteUV>& sprites
+	const std::vector<SpriteUV>& sprites,
+	RenderSpace space
 ) {
 	spriteSheets.push_back(
 		std::make_unique<SpriteSheet>(
 			ctxt,
 			texturePath,
-			sprites
+			sprites,
+			space,
+			10000
 		)
 	);
 	return static_cast<uint32_t>(spriteSheets.size() - 1);
 }
+
+//uint32_t SpriteRenderer::addSpriteSheet(
+//	std::unique_ptr<SpriteSheet> sheet
+//) {
+//	spriteSheets.push_back(std::move(spriteSheets));
+//
+//	return static_cast<uint32_t>(spriteSheets.size() - 1);
+//}
 
 SpriteID SpriteRenderer::addSprite(
 	uint32_t sheetIndex,
@@ -195,6 +312,24 @@ bool SpriteRenderer::deleteSprite(
 		return false;
 	}
 	return spriteSheets[id.sheetIndex]->deleteSprite(id.sheetID);
+}
+
+SpriteInstance* SpriteRenderer::getSprite(SpriteID id) {
+	if (id.sheetIndex >= spriteSheets.size()) {
+		return nullptr;
+	}
+
+	auto location = spriteSheets[id.sheetIndex]->getSpriteLocation(
+		id.sheetID
+	);
+
+	if (!location.has_value()) {
+		return nullptr;
+	}
+
+	auto batch = spriteSheets[id.sheetIndex]->getSprites();
+
+	return (&batch->at(*location));
 }
 
 std::optional<uint32_t> SpriteRenderer::getBatchAmount(
@@ -232,6 +367,7 @@ void SpriteRenderer::createPipelineLayout() {
 	) != VK_SUCCESS) {
 		throw std::runtime_error("Failed to create pipeline layout");
 	}
+
 }
 
 void SpriteRenderer::createGraphicsPipeline() {
@@ -344,13 +480,15 @@ void SpriteRenderer::createGraphicsPipeline() {
 
 	VkPipelineDepthStencilStateCreateInfo depthStencil{
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
-#if NDEBUG
-		.depthTestEnable = VK_TRUE,
-		.depthWriteEnable = VK_TRUE,
-#else
+//#if NDEBUG
+//		.depthTestEnable = VK_TRUE,
+//		.depthWriteEnable = VK_TRUE,
+//#else
+//		.depthTestEnable = VK_FALSE,
+//		.depthWriteEnable = VK_FALSE,
+//#endif
 		.depthTestEnable = VK_FALSE,
 		.depthWriteEnable = VK_FALSE,
-#endif
 		.depthCompareOp = VK_COMPARE_OP_LESS,
 		.depthBoundsTestEnable = VK_FALSE,
 		.front = {},
@@ -469,26 +607,34 @@ void SpriteRenderer::createDescriptorSetLayout() {
 }
 
 void SpriteRenderer::createDescriptorPool() {
+	const uint32_t totalSets =
+		static_cast<uint32_t>(spriteSheets.size()) *
+		ctxt.MAX_FRAMES_IN_FLIGHT * 2;
+
 	std::array<VkDescriptorPoolSize, 3> poolSizes{
 		// Sprite texture descriptors
 		VkDescriptorPoolSize{
 			.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-			.descriptorCount = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
+			//.descriptorCount = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
+			.descriptorCount = totalSets,
 		},
 		// Camera UBO descriptors
 		VkDescriptorPoolSize{
 			.type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-			.descriptorCount = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
+			//.descriptorCount = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
+			.descriptorCount = totalSets,
 		},
 		VkDescriptorPoolSize{
 			.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
-			.descriptorCount = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
+			//.descriptorCount = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
+			.descriptorCount = totalSets,
 		}
 	};
 
 	VkDescriptorPoolCreateInfo poolInfo{
 		.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-		.maxSets = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
+		//.maxSets = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
+		.maxSets = totalSets,
 		.poolSizeCount = static_cast<uint32_t>(poolSizes.size()),
 		.pPoolSizes = poolSizes.data(),
 	};
@@ -497,7 +643,8 @@ void SpriteRenderer::createDescriptorPool() {
 		ctxt.getDevice(),
 		&poolInfo, 
 		nullptr, 
-		&descriptorPool) != VK_SUCCESS) {
+		&descriptorPool
+	) != VK_SUCCESS) {
 		throw std::runtime_error("Failed to create descriptor pool");
 	}
 }
@@ -531,7 +678,7 @@ void SpriteRenderer::createDescriptorSets(
 		&allocInfo,
 		allocatedSets.data()
 	) != VK_SUCCESS) {
-		throw std::runtime_error("Failed to allocate desscriptor sets");
+		throw std::runtime_error("Failed to allocate descriptor sets");
 	}
 
 	// Distributes allocated sets into [sheet][frame]
@@ -602,6 +749,306 @@ void SpriteRenderer::createDescriptorSets(
 			writes[2] = {
 				.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
 				.dstSet = descriptorSet,
+				.dstBinding = 2,
+				.descriptorCount = 1,
+				.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+				.pBufferInfo = &atlasInfo
+			};
+
+			vkUpdateDescriptorSets(
+				ctxt.getDevice(),
+				static_cast<uint32_t>(writes.size()),
+				writes.data(),
+				0,
+				nullptr
+			);
+		}
+	}
+}
+
+void SpriteRenderer::createScreenSpacePipeline() {
+	auto vertShaderCode = readFile("shaders/sprite.vert.spv");
+	auto fragShaderCode = readFile("shaders/sprite.frag.spv");
+
+	VkShaderModule vertShaderModule
+		= createShaderModule(ctxt, vertShaderCode);
+	VkShaderModule fragShaderModule
+		= createShaderModule(ctxt, fragShaderCode);
+
+	VkPipelineShaderStageCreateInfo vertShaderStageInfo{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+		.stage = VK_SHADER_STAGE_VERTEX_BIT,
+		.module = vertShaderModule,
+		.pName = "main"
+	};
+	VkPipelineShaderStageCreateInfo fragShaderStageInfo{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+		.stage = VK_SHADER_STAGE_FRAGMENT_BIT,
+		.module = fragShaderModule,
+		.pName = "main"
+	};
+	VkPipelineShaderStageCreateInfo shaderStages[] = {
+		vertShaderStageInfo,
+		fragShaderStageInfo
+	};
+	std::vector<VkDynamicState> dynamicStates = {
+		VK_DYNAMIC_STATE_VIEWPORT,
+		VK_DYNAMIC_STATE_SCISSOR,
+	};
+
+
+	std::array<VkVertexInputBindingDescription, 2>
+		bindingDescriptions = {
+		Vertex::getBindingDescription(),
+		SpriteInstance::getBindingDescription()
+	};
+
+#pragma region Create attribute descriptions
+	std::array<VkVertexInputAttributeDescription,
+		Vertex::ATTRIBUTE_COUNT + SpriteInstance::ATTRIBUTE_COUNT>
+		attributeDescriptions{};
+
+	auto vertexAttributes = Vertex::getAttributeDescriptions();
+	auto instanceAttributes = SpriteInstance::getAttributeDescriptions();
+
+	std::copy(
+		vertexAttributes.begin(),
+		vertexAttributes.end(),
+		attributeDescriptions.begin()
+	);
+
+	std::copy(
+		instanceAttributes.begin(),
+		instanceAttributes.end(),
+		attributeDescriptions.begin() + vertexAttributes.size()
+	);
+#pragma endregion Create attribute descriptions
+
+	VkPipelineVertexInputStateCreateInfo vertexInputInfo{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+		.vertexBindingDescriptionCount =
+			static_cast<uint32_t>(bindingDescriptions.size()),
+		.pVertexBindingDescriptions = bindingDescriptions.data(),
+		.vertexAttributeDescriptionCount =
+			static_cast<uint32_t>(attributeDescriptions.size()),
+		.pVertexAttributeDescriptions = attributeDescriptions.data(),
+	};
+
+	VkPipelineInputAssemblyStateCreateInfo inputAssembly{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+		.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
+		.primitiveRestartEnable = VK_FALSE,
+	};
+
+	VkPipelineViewportStateCreateInfo viewportState{
+	.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+	.viewportCount = 1,
+	.scissorCount = 1,
+	};
+
+	VkPipelineRasterizationStateCreateInfo rasterizer{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+		.depthClampEnable = VK_FALSE,
+		.rasterizerDiscardEnable = VK_FALSE,
+		.polygonMode = VK_POLYGON_MODE_FILL,
+#if NDEBUG
+		.cullMode = VK_CULL_MODE_BACK_BIT,
+#else
+		.cullMode = VK_CULL_MODE_NONE,
+#endif // NDEBUG
+		.frontFace = VK_FRONT_FACE_CLOCKWISE,
+		.depthBiasEnable = VK_FALSE,
+		.depthBiasConstantFactor = 0.0f,
+		.depthBiasClamp = 0.0f,
+		.depthBiasSlopeFactor = 0.0f,
+		.lineWidth = 1.0f,
+	};
+
+	VkPipelineMultisampleStateCreateInfo multisampling{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+		.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT,
+		.sampleShadingEnable = VK_FALSE,
+		//.minSampleShading = 1.0f,
+		//.pSampleMask = nullptr,
+		//.alphaToCoverageEnable = VK_FALSE,
+		//.alphaToOneEnable = VK_FALSE,
+	};
+
+	VkPipelineDepthStencilStateCreateInfo depthStencil{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
+#if NDEBUG
+		.depthTestEnable = VK_TRUE,
+		.depthWriteEnable = VK_TRUE,
+#else
+		.depthTestEnable = VK_FALSE,
+		.depthWriteEnable = VK_FALSE,
+#endif
+		.depthCompareOp = VK_COMPARE_OP_LESS,
+		.depthBoundsTestEnable = VK_FALSE,
+		.front = {},
+		.back = {},
+		.minDepthBounds = 0.0f,
+		.maxDepthBounds = 1.0f,
+	};
+
+	VkPipelineColorBlendAttachmentState colorBlendAttachment{
+		.blendEnable = VK_TRUE,
+		.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA,
+		.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
+		.colorBlendOp = VK_BLEND_OP_ADD,
+		.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE,
+		.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO,
+		.alphaBlendOp = VK_BLEND_OP_ADD,
+		.colorWriteMask = VK_COLOR_COMPONENT_R_BIT
+			| VK_COLOR_COMPONENT_G_BIT
+			| VK_COLOR_COMPONENT_B_BIT
+			| VK_COLOR_COMPONENT_A_BIT,
+	};
+
+	VkPipelineColorBlendStateCreateInfo colorBlending{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+		.logicOpEnable = VK_FALSE,
+		.logicOp = VK_LOGIC_OP_COPY,
+		.attachmentCount = 1,
+		.pAttachments = &colorBlendAttachment,
+		.blendConstants = { 1.0f, 1.0f, 1.0f, 1.0f },
+	};
+
+	VkPipelineDynamicStateCreateInfo dynamicState{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+		.dynamicStateCount = static_cast<uint32_t>(dynamicStates.size()),
+		.pDynamicStates = dynamicStates.data()
+	};
+
+	VkGraphicsPipelineCreateInfo pipelineInfo{
+		.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+		.stageCount = 2,
+		.pStages = shaderStages,
+		.pVertexInputState = &vertexInputInfo,
+		.pInputAssemblyState = &inputAssembly,
+		.pViewportState = &viewportState,
+		.pRasterizationState = &rasterizer,
+		.pMultisampleState = &multisampling,
+		.pDepthStencilState = &depthStencil,
+		.pColorBlendState = &colorBlending,
+		.pDynamicState = &dynamicState,
+		.layout = pipelineLayout,
+		.renderPass = rpm.getMainRenderPass(),
+		.subpass = 0,
+		.basePipelineHandle = VK_NULL_HANDLE,
+		.basePipelineIndex = -1,
+	};
+
+	if (vkCreateGraphicsPipelines(
+		ctxt.getDevice(),
+		VK_NULL_HANDLE,
+		1,
+		&pipelineInfo,
+		nullptr,
+		&screenSpacePipeline
+	) != VK_SUCCESS) {
+		throw std::runtime_error(
+			"Failed to create screen-space graphics pipeline"
+		);
+	}
+
+	vkDestroyShaderModule(ctxt.getDevice(), fragShaderModule, nullptr);
+	vkDestroyShaderModule(ctxt.getDevice(), vertShaderModule, nullptr);
+}
+
+void SpriteRenderer::createScreenSpaceDescriptorSets(
+	const std::array<std::unique_ptr<Buffer>,
+		VkContext::MAX_FRAMES_IN_FLIGHT>&
+		uniformBuffers
+) {
+	const uint32_t sheetCount =
+		static_cast<uint32_t>(spriteSheets.size());
+
+	const uint32_t totalSets =
+		sheetCount * VkContext::MAX_FRAMES_IN_FLIGHT;
+
+	std::vector<VkDescriptorSetLayout> layouts(
+		totalSets,
+		descriptorSetLayout
+	);
+
+	std::vector<VkDescriptorSet> allocatedSets(totalSets);
+
+	VkDescriptorSetAllocateInfo allocInfo{
+		.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+		.descriptorPool = descriptorPool,
+		.descriptorSetCount = totalSets,
+		.pSetLayouts = layouts.data()
+	};
+	if (vkAllocateDescriptorSets(
+		ctxt.getDevice(),
+		&allocInfo,
+		allocatedSets.data()
+	) != VK_SUCCESS) {
+		throw std::runtime_error(
+			"Failed to allocate screen-space descriptor sets"
+		);
+	}
+
+	screenSpaceDescriptorSets.resize(sheetCount);
+
+	for (size_t sheetIndex = 0; sheetIndex < sheetCount; ++sheetIndex) {
+		for (size_t frame = 0;
+			frame < VkContext::MAX_FRAMES_IN_FLIGHT;
+			++frame) {
+			VkDescriptorSet set = allocatedSets[
+				sheetIndex * VkContext::MAX_FRAMES_IN_FLIGHT + frame
+			];
+
+
+			SpriteSheet& sheet = *spriteSheets[sheetIndex];
+
+			VkDescriptorImageInfo imageInfo{
+				.sampler = sheet.getTexture().getSampler(),
+				.imageView = sheet.getTexture().getImageView(),
+				.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+			};
+
+			VkDescriptorBufferInfo cameraInfo{
+				.buffer = uniformBuffers[frame]->get(),
+				.offset = 0,
+				//.range = sizeof(CameraUBO)
+				.range = VK_WHOLE_SIZE
+			};
+
+			VkDescriptorBufferInfo atlasInfo{
+
+				.buffer = sheet.getAtlasBuffer().get(),
+				.offset = 0,
+				//.range = VK_WHOLE_SIZE
+				.range = sheet.getAtlasBufferSize()
+			};
+
+			screenSpaceDescriptorSets[sheetIndex][frame] = set;
+
+			std::array<VkWriteDescriptorSet, 3> writes{};
+
+			writes[0] = {
+				.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+				.dstSet = set,
+				.dstBinding = 0,
+				.descriptorCount = 1,
+				.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+				.pImageInfo = &imageInfo
+			};
+
+			writes[1] = {
+				.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+				.dstSet = set,
+				.dstBinding = 1,
+				.descriptorCount = 1,
+				.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+				.pBufferInfo = &cameraInfo
+			};
+
+			writes[2] = {
+				.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+				.dstSet = set,
 				.dstBinding = 2,
 				.descriptorCount = 1,
 				.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
@@ -809,6 +1256,8 @@ void SpriteRenderer::createIndexBuffer() {
 		bufferSize,
 		0
 	);
+
+	indexCount = indices.size();
 }
 
 void SpriteRenderer::createInstanceBuffer(
@@ -865,6 +1314,7 @@ void SpriteRenderer::updateInstanceBuffers(
 		if (batch->empty()) {
 			continue;
 		}
+
 
 		instanceBuffers[i][currentFrame]->write(
 			batch->data(),

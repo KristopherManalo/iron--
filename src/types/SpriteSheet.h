@@ -11,12 +11,13 @@
 #include "resources/Texture.h"
 #include "resources/Buffer.h"
 #include "types/SpriteInstance.h"
+#include "types/SpriteUV.h"
 #include <glm/fwd.hpp>
 #include <vulkan/vulkan_core.h>
 
-struct SpriteUV {
-	glm::vec2 min;
-	glm::vec2 max;
+enum class RenderSpace {
+	World,
+	Screen
 };
 
 class SpriteSheet {
@@ -30,6 +31,7 @@ public:
 		VkContext& ctxt,
 		const std::string& texturePath,
 		const std::vector<SpriteUV>& sprites,
+		RenderSpace space = RenderSpace::World,
 		uint32_t maxAmount = 256
 	);
 
@@ -62,6 +64,8 @@ public:
 	/// @return Maximum allowed instances.
 	uint32_t getMaxInstances() const;
 
+	RenderSpace getRenderSpace() const;
+
 	/// @brief Adds instance of sprite sheet.
 	/// @param instance Data about instance.
 	/// @return Id of sprite
@@ -83,7 +87,7 @@ public:
 		uint32_t id
 	) const;
 
-	const std::vector<SpriteInstance>* getSprites() const;
+	std::vector<SpriteInstance>* getSprites();
 
 	/// @brief Gets index of id in instance vector.
 	/// @param id ID of sprite to find
@@ -94,6 +98,7 @@ public:
 
 private:
 	std::vector<SpriteInstance> sprites;
+	RenderSpace space;
 
 	// <K, V>
 	// K: SpriteID

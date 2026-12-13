@@ -13,13 +13,21 @@
 
 #include "types/CameraUBO.h"
 
-#include <glm/glm.hpp>
+#include <cstdint>
+#include <vector>
+#include <glm/fwd.hpp>
+
+#include <functional>
 
 #define DEFAULT_CLEAR_COLOR glm::vec4(0.05f, 0.05f, 0.08f, 1.0f)
 
 #pragma region sub-renderer includes
 #include "renderer/TriangleRenderer.h"
 #include "renderer/SpriteRenderer.h"
+#include "renderer/DebugOverlay.h"
+#include <array>
+#include <resources/Buffer.h>
+#include <vulkan/vulkan_core.h>
 #pragma endregion
 
 
@@ -27,7 +35,25 @@
 /// sub-renderers to fill a commandbuffer
 class Renderer {
 public:
+	using KeyCallback = std::function<void(
+		int key,
+		int scancode,
+		int action,
+		int mods
+	)>;
+	using FocusCallback = std::function<void(
+		bool focused
+	)>;
+	using ResizeCallback = std::function<void(
+		int width, 
+		int height
+	)>;
+	using MoveCallback = std::function<void(
+		int xpos, int ypos
+	)>;
+
 	Camera camera;
+	bool showDebug = false;
 	/// @briefInitializes any necesarry
 	/// sub-renderers
 	Renderer();
@@ -36,7 +62,9 @@ public:
 
 	/// @brief Initializes renderer.
 	/// @param progName Name of window
-	void initialize(const char progName[]);
+	void initialize(
+		const char progName[]
+	);
 
 	/// @brief Performs cleanup operations.
 	void cleanup();
@@ -47,12 +75,59 @@ public:
 		glm::vec4 clearColor = DEFAULT_CLEAR_COLOR
 	);
 
+#define DEFAULT_COLOR {0.0f, 0.0f, 0.0f, 1.0f}
+	void printAbsolute(
+		std::string text,
+		glm::vec3 pos,
+		glm::vec4 color = DEFAULT_COLOR
+	);
+
+	void printLeftAligned(
+		std::string text,
+		int row,
+		glm::vec4 color = DEFAULT_COLOR
+	);
+
+	void printRightAligned(
+		std::string text,
+		int row,
+		glm::vec4 color = DEFAULT_COLOR
+	);
+
+	void flush();
+
+	void resize(VkExtent2D extent) {
+		updateScreenSpaceUniformBuffers();
+		debugOverlay.resize(extent);
+	}
+
+	void clearDebugText();
+
 	void recreateSwapChain();
 
 	GLFWwindow* getWindow() const;
+
+	void setResizeCallback(ResizeCallback callback);
+
+	void setKeyCallback(KeyCallback callback);
+
+	void setFocusCallback(FocusCallback callback);
+
+	void setMoveCallback(MoveCallback callback);
+
+	bool shouldClose() const;
+
+	void setShouldClose() const;
+
+	void pollEvents() const;
 private:
 	const int WIDTH = 1280;
 	const int HEIGHT = 720;
+
+	KeyCallback onKeyCallback;
+	FocusCallback onFocusCallback;
+	ResizeCallback onResizeCallback;
+	MoveCallback onMoveCallback;
 
 	static constexpr size_t MAX_FRAMES_IN_FLIGHT =
 		VkContext::MAX_FRAMES_IN_FLIGHT;
@@ -66,11 +141,19 @@ private:
 
 	TriangleRenderer triangleRenderer;
 	SpriteRenderer spriteRenderer;
+	DebugOverlay debugOverlay;
 
 	std::vector<VkFramebuffer> swapChainFramebuffers;
 
 
-	std::array<std::unique_ptr<Buffer>, MAX_FRAMES_IN_FLIGHT> uniformBuffers;
+	std::array<
+		std::unique_ptr<Buffer>, 
+		MAX_FRAMES_IN_FLIGHT
+	> uniformBuffers;
+	std::array<
+		std::unique_ptr<Buffer>,
+		VkContext::MAX_FRAMES_IN_FLIGHT
+	> screenSpaceUniformBuffers;
 
 	void createFramebuffers();
 	void cleanupFramebuffers();
@@ -90,6 +173,7 @@ private:
 
 	void createUniformBuffers();
 	void updateUniformBuffer(uint32_t currentFrame);
+	void updateScreenSpaceUniformBuffers();
 	void cleanupUniformBuffers();
 
 	void initWindow(const char[]);

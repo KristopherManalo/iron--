@@ -1,11 +1,16 @@
 #include <iostream>
-#include <filesystem>
 #include <format>
 #include "Application.h"
 
 #include "stb/stb_image.h"
 
 #include "config.h"
+#include <chrono>
+#include <cstdio>
+#include <GLFW/glfw3.h>
+#include <algorithm>
+#include <iterator>
+#include <string>
 
 void Application::run() {
 #ifndef NDEBUG
@@ -13,6 +18,23 @@ void Application::run() {
 #endif
 	renderer.initialize(PROGRAM_NAME);
     setWindowIcon(renderer.getWindow(), "assets/mambo.png");
+
+    renderer.setResizeCallback([this](int width, int height) {
+        resetKeys();
+    });
+
+    renderer.setKeyCallback([this](int key, int scancode, int action, int mods) {
+        handleKey(key, scancode, action, mods);
+	});
+
+    renderer.setFocusCallback([this](bool focused) {
+        handleFocus(focused);
+	});
+
+    renderer.setMoveCallback([this](int xpos, int ypos) {
+        handleMove(xpos, ypos);
+	});
+
 	mainLoop();
 
     cleanup();
@@ -22,7 +44,7 @@ void Application::setWindowIcon(
     GLFWwindow* window,
     const char* iconPath
 ) {
-    GLFWimage images[1];
+    GLFWimage images[1]{};
     int channels;
 
 	//std::cout << "Working directory: " << std::filesystem::current_path() << "\n";
@@ -48,28 +70,22 @@ void Application::setWindowIcon(
 }
 
 void Application::mainLoop() {
+    using Clock = std::chrono::steady_clock;
     std::cout << "Press spacebar to quit\n" << std::endl;
 
-#ifdef IN_TITLE_SHOW_FPS
-	auto lastTime = std::chrono::steady_clock::now();
+    auto lastTime = Clock::now();
     int frameCount = 0;
-#endif
-    while (!glfwWindowShouldClose(renderer.getWindow())) {
-        glfwPollEvents();
-#define getkeypress(key) (glfwGetKey(renderer.getWindow(), key) == GLFW_PRESS)
-        if (getkeypress(GLFW_KEY_SPACE)) break;
-        if (getkeypress(GLFW_KEY_W)) {
-            renderer.camera.position.y += 0.01;
-        }
-        if (getkeypress(GLFW_KEY_A)) {
-            renderer.camera.position.x -= 0.01;
-        }
-        if (getkeypress(GLFW_KEY_S)) {
-            renderer.camera.position.y -= 0.01;
-        }
-        if (getkeypress(GLFW_KEY_D)) {
-            renderer.camera.position.x += 0.01;
-        }
+    auto lastTime2 = lastTime;
+
+    bool debugWasVisible = false;
+    int fps = 0;
+    while (!renderer.shouldClose()) {
+        auto currentTime = Clock::now();
+        float deltaTime = std::chrono::duration<float>(currentTime - lastTime).count();
+        lastTime = currentTime;
+
+        renderer.pollEvents();
+        processMovement(deltaTime);
 
 #ifndef NDEBUG
 		if (renderer.framebufferResized) {
@@ -81,28 +97,117 @@ void Application::mainLoop() {
 
         renderer.drawFrame();
 
-#ifdef IN_TITLE_SHOW_FPS
+
         frameCount++;
 
-        auto currentTime = std::chrono::steady_clock::now();
+        currentTime = std::chrono::steady_clock::now();
         float elapsed = std::chrono::duration<float>(
-            currentTime - lastTime
+            currentTime - lastTime2
         ).count();
 
         if (elapsed >= 0.5f) {
-            int fps = static_cast<int>(frameCount / elapsed);
+            fps = static_cast<int>(frameCount / elapsed);
 
+#ifdef IN_TITLE_SHOW_FPS
             glfwSetWindowTitle(
                 renderer.getWindow(),
                 std::format("{} | FPS: {}", PROGRAM_NAME, fps).c_str()
             );
-
-            frameCount = 0;
-            lastTime = currentTime;
-        }
 #endif
+            frameCount = 0;
+            lastTime2 = currentTime;
+        }
 
+        if (renderer.showDebug) {
+            //renderer.debugPrintLeftAligned(
+            //    "Test: Hello world!",
+            //    { 30.0f, 50.0f, 0.0f }
+            //);
+            renderer.printLeftAligned(
+                std::to_string(fps) + " fps",
+                //{ 30.0f, 40.0f, 0.0f },
+                0,
+                {0.0f, 0.9f, 0.0f, 1.0f}
+            );
+            renderer.printLeftAligned(
+                "Test: Hello World!",
+                1
+            );
+            renderer.printRightAligned(
+                "Test: Hello World!",
+                0
+            );
+    //        renderer.printAbsolute(
+    //            "A",
+				////{1000.0f, 30.0f, 0.0f}
+    //            { 960.0f, 540.0f, 0.0f }
+    //        );
+            renderer.printRightAligned(
+                "Test: Hello World!",
+                1
+            );
+            renderer.flush();
+        }
+        else if (debugWasVisible) {
+            renderer.clearDebugText();
+        }
+        debugWasVisible = renderer.showDebug;
     }
+}
+
+void Application::handleKey(
+    int key, 
+    int scancode, 
+    int action, 
+    int mods) {
+    if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
+        //std::cout << "Window should close" << std::endl;
+        renderer.setShouldClose();
+    }
+    if (key == GLFW_KEY_F5 && action == GLFW_PRESS) {
+        renderer.showDebug = !renderer.showDebug;
+        //std::cout << "showDebug = " << renderer.showDebug << std::endl;
+    }
+
+    if (key >= 0 && key <= GLFW_KEY_LAST) {
+        if (action == GLFW_PRESS) {
+            keys[key] = true;
+        }
+        else if (action == GLFW_RELEASE) {
+            keys[key] = false;
+        }
+    }
+}
+
+void Application::resetKeys() {
+    std::fill(std::begin(keys), std::end(keys), false);
+}
+
+void Application::processMovement(float deltaTime) {
+    const float cameraSpeed = 2.5f * deltaTime;
+
+    if (keys[GLFW_KEY_W]) {
+        renderer.camera.position.y += cameraSpeed;
+    }
+    if (keys[GLFW_KEY_S]) {
+        renderer.camera.position.y -= cameraSpeed;
+    }
+    if (keys[GLFW_KEY_A]) {
+        renderer.camera.position.x += cameraSpeed;
+    }
+    if (keys[GLFW_KEY_D]) {
+        renderer.camera.position.x -= cameraSpeed;
+    }
+}
+
+void Application::handleFocus(bool focused) {
+    if (!focused) {
+        std::fill(std::begin(keys), std::end(keys), false);
+    }
+}
+
+void Application::handleMove(int xpos, int ypos) {
+    resetKeys();
 }
 
 void Application::cleanup() {

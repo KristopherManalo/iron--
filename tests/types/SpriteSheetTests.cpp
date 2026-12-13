@@ -4,6 +4,14 @@
 #include <types/SpriteSheet.h>
 
 #include <memory>
+#include <cstdint>
+#include <optional>
+#include <vector>
+#include <GLFW/glfw3.h>
+#include <glm/fwd.hpp>
+#include <types/SpriteInstance.h>
+#include <types/SpriteUV.h>
+#include <Vulkan/VkContext.h>
 
 namespace TypeTests {
 
@@ -113,7 +121,7 @@ namespace TypeTests {
 		EXPECT_EQ(sheet->getInstanceCount(), 100);
 		EXPECT_EQ(sheet->getSpriteLocation(99), 99);
 
-		auto instance = sheet->getSprite(99);
+		auto& instance = sheet->getSprite(99);
 
 		EXPECT_TRUE(sheet->deleteSprite(0));
 		EXPECT_EQ(sheet->getInstanceCount(), 99);
