@@ -17,6 +17,8 @@
 #include <vector>
 #include <glm/fwd.hpp>
 
+#include <functional>
+
 #define DEFAULT_CLEAR_COLOR glm::vec4(0.05f, 0.05f, 0.08f, 1.0f)
 
 #pragma region sub-renderer includes
@@ -33,7 +35,22 @@
 /// sub-renderers to fill a commandbuffer
 class Renderer {
 public:
+	using KeyCallback = std::function<void(
+		int key,
+		int scancode,
+		int action,
+		int mods
+	)>;
+	using FocusCallback = std::function<void(
+		bool focused
+	)>;
+	using ResizeCallback = std::function<void(
+		int width, 
+		int height
+	)>;
+
 	Camera camera;
+	bool showDebug = false;
 	/// @briefInitializes any necesarry
 	/// sub-renderers
 	Renderer();
@@ -42,7 +59,9 @@ public:
 
 	/// @brief Initializes renderer.
 	/// @param progName Name of window
-	void initialize(const char progName[]);
+	void initialize(
+		const char progName[]
+	);
 
 	/// @brief Performs cleanup operations.
 	void cleanup();
@@ -56,9 +75,25 @@ public:
 	void recreateSwapChain();
 
 	GLFWwindow* getWindow() const;
+
+	void setResizeCallback(ResizeCallback callback);
+
+	void setKeyCallback(KeyCallback callback);
+
+	void setFocusCallback(FocusCallback callback);
+
+	bool shouldClose() const;
+
+	void setShouldClose() const;
+
+	void pollEvents() const;
 private:
 	const int WIDTH = 1280;
 	const int HEIGHT = 720;
+
+	KeyCallback onKeyCallback;
+	FocusCallback onFocusCallback;
+	ResizeCallback onResizeCallback;
 
 	static constexpr size_t MAX_FRAMES_IN_FLIGHT =
 		VkContext::MAX_FRAMES_IN_FLIGHT;
@@ -77,7 +112,14 @@ private:
 	std::vector<VkFramebuffer> swapChainFramebuffers;
 
 
-	std::array<std::unique_ptr<Buffer>, MAX_FRAMES_IN_FLIGHT> uniformBuffers;
+	std::array<
+		std::unique_ptr<Buffer>, 
+		MAX_FRAMES_IN_FLIGHT
+	> uniformBuffers;
+	std::array<
+		std::unique_ptr<Buffer>,
+		VkContext::MAX_FRAMES_IN_FLIGHT
+	> screenSpaceUniformBuffers;
 
 	void createFramebuffers();
 	void cleanupFramebuffers();

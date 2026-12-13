@@ -16,6 +16,8 @@
 #include <types/SpriteInstance.h>
 #include <types/SpriteSheet.h>
 #include <vulkan/vulkan_core.h>
+#include <types/SpriteUV.h>
+#include <glm/gtc/matrix_transform.hpp>
 
 
 namespace RendererTests {
@@ -32,6 +34,11 @@ namespace RendererTests {
 			std::unique_ptr<Buffer>,
 			VkContext::MAX_FRAMES_IN_FLIGHT
 		> uniformBuffers;
+
+		std::array<
+			std::unique_ptr<Buffer>,
+			VkContext::MAX_FRAMES_IN_FLIGHT
+		> uniformBuffers2;
 
 		uint32_t tempSheet = -1;
 
@@ -65,6 +72,7 @@ namespace RendererTests {
 
 			// Uniform buffers
 			createUniformBuffers();
+			createUniformBuffers2();
 
 			// Sprite renderer initialization
 			spriteRenderer = std::make_unique<SpriteRenderer>(
@@ -82,10 +90,14 @@ namespace RendererTests {
 
 			tempSheet = spriteRenderer->loadSpriteSheet(
 				"assets/sprites/test.png",
-				atlasSprites
+				atlasSprites,
+				RenderSpace::World
 			);
 
-			spriteRenderer->initialize(uniformBuffers);
+			spriteRenderer->initialize(
+				uniformBuffers,
+				uniformBuffers2
+			);
 		}
 
 		void TearDown() override {
@@ -96,6 +108,9 @@ namespace RendererTests {
 
 			// Release uniform buffers
 			for (auto& buffer : uniformBuffers) {
+				buffer.reset();
+			}
+			for (auto& buffer : uniformBuffers2) {
 				buffer.reset();
 			}
 
@@ -120,6 +135,30 @@ namespace RendererTests {
 					VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
 					| VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
 				);
+			};
+		}
+
+		void createUniformBuffers2() {
+			for (size_t i = 0; i < VkContext::MAX_FRAMES_IN_FLIGHT; i++) {
+				uniformBuffers2[i] = std::make_unique<Buffer>(
+					ctxt,
+					sizeof(CameraUBO),
+					VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+					VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+					| VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
+				);
+				CameraUBO ubo{
+					.view = glm::mat4(1.0f),
+					.projection = glm::ortho(
+						0.0f,
+						static_cast<float>(ctxt.getSwapChainExtent().width),
+						static_cast<float>(ctxt.getSwapChainExtent().height),
+						0.0f,
+						-1.0f,
+						1.0f
+					)
+				};
+				uniformBuffers2[i]->write(&ubo, sizeof(ubo), 0);
 			};
 		}
 
@@ -316,7 +355,8 @@ namespace RendererTests {
 
 		const uint32_t secondSheet = spriteRenderer->loadSpriteSheet(
 			"assets/sprites/test.png",
-			atlasSprites
+			atlasSprites,
+			RenderSpace::World
 		);
 
 		EXPECT_EQ(secondSheet, 1);
@@ -360,7 +400,8 @@ namespace RendererTests {
 
 		const uint32_t secondSheet = spriteRenderer->loadSpriteSheet(
 			"assets/sprites/test.png",
-			atlasSprites
+			atlasSprites,
+			RenderSpace::World
 		);
 
 		const auto amount = spriteRenderer->getBatchAmount(secondSheet);

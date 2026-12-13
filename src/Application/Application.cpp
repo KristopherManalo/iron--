@@ -1,11 +1,15 @@
 #include <iostream>
-#include <filesystem>
 #include <format>
 #include "Application.h"
 
 #include "stb/stb_image.h"
 
 #include "config.h"
+#include <chrono>
+#include <cstdio>
+#include <GLFW/glfw3.h>
+#include <algorithm>
+#include <iterator>
 
 void Application::run() {
 #ifndef NDEBUG
@@ -13,6 +17,19 @@ void Application::run() {
 #endif
 	renderer.initialize(PROGRAM_NAME);
     setWindowIcon(renderer.getWindow(), "assets/mambo.png");
+
+    renderer.setResizeCallback([this](int width, int height) {
+        resetKeys();
+    });
+
+    renderer.setKeyCallback([this](int key, int scancode, int action, int mods) {
+        handleKey(key, scancode, action, mods);
+	});
+
+    renderer.setFocusCallback([this](bool focused) {
+        handleFocus(focused);
+	});
+
 	mainLoop();
 
     cleanup();
@@ -22,7 +39,7 @@ void Application::setWindowIcon(
     GLFWwindow* window,
     const char* iconPath
 ) {
-    GLFWimage images[1];
+    GLFWimage images[1]{};
     int channels;
 
 	//std::cout << "Working directory: " << std::filesystem::current_path() << "\n";
@@ -48,28 +65,18 @@ void Application::setWindowIcon(
 }
 
 void Application::mainLoop() {
+    using Clock = std::chrono::steady_clock;
     std::cout << "Press spacebar to quit\n" << std::endl;
 
-#ifdef IN_TITLE_SHOW_FPS
-	auto lastTime = std::chrono::steady_clock::now();
+    auto lastTime = Clock::now();
     int frameCount = 0;
-#endif
-    while (!glfwWindowShouldClose(renderer.getWindow())) {
-        glfwPollEvents();
-#define getkeypress(key) (glfwGetKey(renderer.getWindow(), key) == GLFW_PRESS)
-        if (getkeypress(GLFW_KEY_SPACE)) break;
-        if (getkeypress(GLFW_KEY_W)) {
-            renderer.camera.position.y += 0.01;
-        }
-        if (getkeypress(GLFW_KEY_A)) {
-            renderer.camera.position.x -= 0.01;
-        }
-        if (getkeypress(GLFW_KEY_S)) {
-            renderer.camera.position.y -= 0.01;
-        }
-        if (getkeypress(GLFW_KEY_D)) {
-            renderer.camera.position.x += 0.01;
-        }
+    while (!renderer.shouldClose()) {
+        auto currentTime = Clock::now();
+        float deltaTime = std::chrono::duration<float>(currentTime - lastTime).count();
+        lastTime = currentTime;
+
+        renderer.pollEvents();
+        processMovement(deltaTime);
 
 #ifndef NDEBUG
 		if (renderer.framebufferResized) {
@@ -84,7 +91,7 @@ void Application::mainLoop() {
 #ifdef IN_TITLE_SHOW_FPS
         frameCount++;
 
-        auto currentTime = std::chrono::steady_clock::now();
+        currentTime = std::chrono::steady_clock::now();
         float elapsed = std::chrono::duration<float>(
             currentTime - lastTime
         ).count();
@@ -102,6 +109,57 @@ void Application::mainLoop() {
         }
 #endif
 
+    }
+}
+
+void Application::handleKey(
+    int key, 
+    int scancode, 
+    int action, 
+    int mods) {
+    if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
+        //std::cout << "Window should close" << std::endl;
+        renderer.setShouldClose();
+    }
+    if (key == GLFW_KEY_F5 && action == GLFW_PRESS) {
+        renderer.showDebug = !renderer.showDebug;
+        //std::cout << "showDebug = " << renderer.showDebug << std::endl;
+    }
+
+    if (key >= 0 && key <= GLFW_KEY_LAST) {
+        if (action == GLFW_PRESS) {
+            keys[key] = true;
+        }
+        else if (action == GLFW_RELEASE) {
+            keys[key] = false;
+        }
+    }
+}
+
+void Application::resetKeys() {
+    std::fill(std::begin(keys), std::end(keys), false);
+}
+
+void Application::processMovement(float deltaTime) {
+    const float cameraSpeed = 2.5f * deltaTime;
+
+    if (keys[GLFW_KEY_W]) {
+        renderer.camera.position.y += cameraSpeed;
+    }
+    if (keys[GLFW_KEY_S]) {
+        renderer.camera.position.y -= cameraSpeed;
+    }
+    if (keys[GLFW_KEY_A]) {
+        renderer.camera.position.x += cameraSpeed;
+    }
+    if (keys[GLFW_KEY_D]) {
+        renderer.camera.position.x -= cameraSpeed;
+    }
+}
+
+void Application::handleFocus(bool focused) {
+    if (!focused) {
+        std::fill(std::begin(keys), std::end(keys), false);
     }
 }
 

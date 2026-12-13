@@ -15,6 +15,10 @@
 #include <glm/fwd.hpp>
 #include <vulkan/vulkan_core.h>
 
+enum class RenderSpace {
+	World,
+	Screen
+};
 
 class SpriteSheet {
 public:
@@ -27,6 +31,7 @@ public:
 		VkContext& ctxt,
 		const std::string& texturePath,
 		const std::vector<SpriteUV>& sprites,
+		RenderSpace space = RenderSpace::World,
 		uint32_t maxAmount = 256
 	);
 
@@ -58,6 +63,8 @@ public:
 	/// @brief Returns maximum allowed instance of sprite.
 	/// @return Maximum allowed instances.
 	uint32_t getMaxInstances() const;
+
+	RenderSpace getRenderSpace() const;
 
 	/// @brief Adds instance of sprite sheet.
 	/// @param instance Data about instance.
@@ -91,6 +98,7 @@ public:
 
 private:
 	std::vector<SpriteInstance> sprites;
+	RenderSpace space;
 
 	// <K, V>
 	// K: SpriteID

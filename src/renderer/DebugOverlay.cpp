@@ -11,6 +11,8 @@
 #include <iostream>
 #include <cstdint>
 #include <format>
+#include <types/SpriteSheet.h>
+#include <stdexcept>
 
 DebugOverlay::DebugOverlay(
 	VkContext& ctxt,
@@ -30,7 +32,9 @@ void DebugOverlay::loadFont(
 	std::string& characters
 ) {
 	uint32_t sheetIndex = renderer.loadSpriteSheet(
-		path, sprites
+		path, 
+		sprites,
+		RenderSpace::Screen
 	);
 
 	if (font != nullptr) {
@@ -53,8 +57,8 @@ void DebugOverlay::print(
 	glm::vec2 position
 ) {
 	glm::vec2 cursor = position;
-#define SPACE_OFFSET 1.0
-#define CHAR_OFFSET 0.6
+#define SPACE_OFFSET 50.0
+#define CHAR_OFFSET 50.0
 	for (char c : text) {
 		if (c == ' ') {
 			cursor = { cursor.x + SPACE_OFFSET, cursor.y };
@@ -70,10 +74,10 @@ void DebugOverlay::print(
 
 		instances.push_back(
 			SpriteInstance{
-				glm::vec3(cursor, 1.0),
-				glm::vec2(1.0, 1.0),
-				0.0,
-				glm::vec4(0, 0, 0, 1.0),
+				glm::vec3(cursor, 0.0f),
+				glm::vec2(100.0f, 100.0f),
+				0.0f,
+				glm::vec4(0.0f, 0.0f, 0.0f, 1.0f),
 				*index
 			}
 		);
@@ -87,6 +91,11 @@ void DebugOverlay::draw() {
 	for (size_t i = 0; i < instances.size(); ++i) {
 		if (i < glyphIDs.size()) {
 			SpriteInstance* sprite = renderer.getSprite(glyphIDs[i]);
+			if (!sprite) {
+				throw std::runtime_error(
+					"DebugOverlay: failed to retrieve sprite"
+				);
+			}
 			if (sprite) {
 				*sprite = instances[i];
 			}
@@ -102,5 +111,26 @@ void DebugOverlay::draw() {
 		glyphIDs.pop_back();
 	}
 
+	//std::cout
+	//	<< "Overlay instances: " << instances.size()
+	//	<< ", tracked glyph IDs: " << glyphIDs.size()
+	//	<< ", font sheet sprites: "
+	//	<< renderer.getBatch(font->getSpriteSheetIndex())->size()
+	//	<< '\n';
+
 	instances.clear();
+}
+
+//void DebugOverlay::draw() {
+//	const uint32_t sheetIndex = font->getSpriteSheetIndex();
+//
+//	for (const auto& instance : instances) {
+//		renderer.addSprite(sheetIndex, instance);
+//	}
+//
+//	instances.clear();
+//}
+
+uint32_t DebugOverlay::getSheetIndex() const {
+	return font->getSpriteSheetIndex();
 }

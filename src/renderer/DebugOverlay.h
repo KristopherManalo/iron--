@@ -33,6 +33,8 @@ public:
 	);
 
 	void draw();
+
+	uint32_t getSheetIndex() const;
 private:
 	VkContext& ctxt;
 	SpriteRenderer& renderer;

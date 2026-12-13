@@ -19,6 +19,7 @@ SpriteSheet::SpriteSheet(
 	VkContext& ctxt,
 	const std::string& texturePath,
 	const std::vector<SpriteUV>& sprites,
+	RenderSpace space,
 	uint32_t maxAmount
 ) {
 	if (sprites.empty()) {
@@ -35,6 +36,8 @@ SpriteSheet::SpriteSheet(
 		ctxt,
 		sprites
 	);
+
+	this->space = space;
 
 	spriteCount = sprites.size();
 	maxInstances = maxAmount;
@@ -71,6 +74,10 @@ uint32_t SpriteSheet::getInstanceCount() const {
 
 uint32_t SpriteSheet::getMaxInstances() const {
 	return maxInstances;
+}
+
+RenderSpace SpriteSheet::getRenderSpace() const {
+	return this->space;
 }
 
 uint32_t SpriteSheet::addSprite(

@@ -37,7 +37,10 @@ public:
 	void initialize(
 		const std::array<std::unique_ptr<Buffer>, 
 			VkContext::MAX_FRAMES_IN_FLIGHT>&
-			uniformBuffers
+			worldUniformBuffers,
+		const std::array<std::unique_ptr<Buffer>,
+			VkContext::MAX_FRAMES_IN_FLIGHT>&
+			screenUniformBuffers
 	);
 
 	/// @brief Cleans any class variables
@@ -67,10 +70,12 @@ public:
 	/// and returns what index to write instances into.
 	/// @param texturePath File path to sprite sheet.
 	/// @param sprites UV definitions of sprites.
+	/// @param space The space the sprite will render to
 	/// @return Sprite sheet index.
 	uint32_t loadSpriteSheet(
 		const std::string& texturePath,
-		const std::vector<SpriteUV>& sprites
+		const std::vector<SpriteUV>& sprites,
+		RenderSpace space
 	);
 
 	/*
@@ -125,6 +130,7 @@ private:
 
 	VkPipeline graphicsPipeline = VK_NULL_HANDLE;
 	VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
+	VkPipeline screenSpacePipeline = VK_NULL_HANDLE;
 
 	VkDescriptorSetLayout descriptorSetLayout = VK_NULL_HANDLE;
 	VkDescriptorPool descriptorPool = VK_NULL_HANDLE;
@@ -145,14 +151,6 @@ private:
 		VkContext::MAX_FRAMES_IN_FLIGHT
 	>> instanceBuffers;
 	uint32_t instanceCount = 0;
-
-	VkPipeline screenSpacePipeline = VK_NULL_HANDLE;
-	VkPipelineLayout screenSpacePipelineLayout = VK_NULL_HANDLE;
-
-	std::array<
-		std::unique_ptr<Buffer>,
-		VkContext::MAX_FRAMES_IN_FLIGHT
-	> screenSpaceUniformBuffers;
 
 	std::vector<std::array<
 		VkDescriptorSet,
@@ -179,7 +177,10 @@ private:
 
 	//void createScreenSpaceDescriptorSetLayout();
 	//void createScreenSpaceDescriptorPool();
-	void createScreenSpaceDescriptorSets();
+	void createScreenSpaceDescriptorSets(
+		const std::array<std::unique_ptr<Buffer>,
+			VkContext::MAX_FRAMES_IN_FLIGHT>&
+	);
 
 	void copyBuffer(
 		VkBuffer srcBuffer,

@@ -1,10 +1,6 @@
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
 
-#define GLM_FORCE_RADIANS
-#define GLM_FORCE_DEPTH_ZERO_TO_ONE
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
 
 #include "renderer/Renderer.h"
 
@@ -27,6 +23,21 @@ private:
 	const char* PROGRAM_NAME = "iron--";
 	Renderer renderer;
 
+	bool keys[GLFW_KEY_LAST + 1] = { false };
 
 	void mainLoop();
+
+	void handleKey(
+		int key,
+		int scancode,
+		int action,
+		int mods);
+
+	void resetKeys();
+
+	void processMovement(float deltaTime);
+
+	void handleFocus(
+		bool focused
+	);
 };
