@@ -15,7 +15,7 @@
 #include <string>
 #include <types/SpriteUV.h>
 #include <utility>
-#include <glm/ext/matrix_clip_space.inl>
+#include <glm/gtc/matrix_transform.hpp>
 
 Renderer::Renderer() :
 	camera(16.0f, 9.0f),
