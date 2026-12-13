@@ -10,6 +10,7 @@
 #include <GLFW/glfw3.h>
 #include <algorithm>
 #include <iterator>
+#include <string>
 
 void Application::run() {
 #ifndef NDEBUG
@@ -28,6 +29,10 @@ void Application::run() {
 
     renderer.setFocusCallback([this](bool focused) {
         handleFocus(focused);
+	});
+
+    renderer.setMoveCallback([this](int xpos, int ypos) {
+        handleMove(xpos, ypos);
 	});
 
 	mainLoop();
@@ -70,6 +75,10 @@ void Application::mainLoop() {
 
     auto lastTime = Clock::now();
     int frameCount = 0;
+    auto lastTime2 = lastTime;
+
+    bool debugWasVisible = false;
+    int fps = 0;
     while (!renderer.shouldClose()) {
         auto currentTime = Clock::now();
         float deltaTime = std::chrono::duration<float>(currentTime - lastTime).count();
@@ -88,27 +97,61 @@ void Application::mainLoop() {
 
         renderer.drawFrame();
 
-#ifdef IN_TITLE_SHOW_FPS
+
         frameCount++;
 
         currentTime = std::chrono::steady_clock::now();
         float elapsed = std::chrono::duration<float>(
-            currentTime - lastTime
+            currentTime - lastTime2
         ).count();
 
         if (elapsed >= 0.5f) {
-            int fps = static_cast<int>(frameCount / elapsed);
+            fps = static_cast<int>(frameCount / elapsed);
 
+#ifdef IN_TITLE_SHOW_FPS
             glfwSetWindowTitle(
                 renderer.getWindow(),
                 std::format("{} | FPS: {}", PROGRAM_NAME, fps).c_str()
             );
-
-            frameCount = 0;
-            lastTime = currentTime;
-        }
 #endif
+            frameCount = 0;
+            lastTime2 = currentTime;
+        }
 
+        if (renderer.showDebug) {
+            //renderer.debugPrintLeftAligned(
+            //    "Test: Hello world!",
+            //    { 30.0f, 50.0f, 0.0f }
+            //);
+            renderer.printLeftAligned(
+                std::to_string(fps) + " fps",
+                //{ 30.0f, 40.0f, 0.0f },
+                0,
+                {0.0f, 0.9f, 0.0f, 1.0f}
+            );
+            renderer.printLeftAligned(
+                "Test: Hello World!",
+                1
+            );
+            renderer.printRightAligned(
+                "Test: Hello World!",
+                0
+            );
+    //        renderer.printAbsolute(
+    //            "A",
+				////{1000.0f, 30.0f, 0.0f}
+    //            { 960.0f, 540.0f, 0.0f }
+    //        );
+            renderer.printRightAligned(
+                "Test: Hello World!",
+                1
+            );
+            renderer.flush();
+        }
+        else if (debugWasVisible) {
+            renderer.clearDebugText();
+        }
+        debugWasVisible = renderer.showDebug;
     }
 }
 
@@ -161,6 +204,10 @@ void Application::handleFocus(bool focused) {
     if (!focused) {
         std::fill(std::begin(keys), std::end(keys), false);
     }
+}
+
+void Application::handleMove(int xpos, int ypos) {
+    resetKeys();
 }
 
 void Application::cleanup() {

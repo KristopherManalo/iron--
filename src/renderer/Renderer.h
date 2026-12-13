@@ -48,6 +48,9 @@ public:
 		int width, 
 		int height
 	)>;
+	using MoveCallback = std::function<void(
+		int xpos, int ypos
+	)>;
 
 	Camera camera;
 	bool showDebug = false;
@@ -72,6 +75,34 @@ public:
 		glm::vec4 clearColor = DEFAULT_CLEAR_COLOR
 	);
 
+#define DEFAULT_COLOR {0.0f, 0.0f, 0.0f, 1.0f}
+	void printAbsolute(
+		std::string text,
+		glm::vec3 pos,
+		glm::vec4 color = DEFAULT_COLOR
+	);
+
+	void printLeftAligned(
+		std::string text,
+		int row,
+		glm::vec4 color = DEFAULT_COLOR
+	);
+
+	void printRightAligned(
+		std::string text,
+		int row,
+		glm::vec4 color = DEFAULT_COLOR
+	);
+
+	void flush();
+
+	void resize(VkExtent2D extent) {
+		updateScreenSpaceUniformBuffers();
+		debugOverlay.resize(extent);
+	}
+
+	void clearDebugText();
+
 	void recreateSwapChain();
 
 	GLFWwindow* getWindow() const;
@@ -81,6 +112,8 @@ public:
 	void setKeyCallback(KeyCallback callback);
 
 	void setFocusCallback(FocusCallback callback);
+
+	void setMoveCallback(MoveCallback callback);
 
 	bool shouldClose() const;
 
@@ -94,6 +127,7 @@ private:
 	KeyCallback onKeyCallback;
 	FocusCallback onFocusCallback;
 	ResizeCallback onResizeCallback;
+	MoveCallback onMoveCallback;
 
 	static constexpr size_t MAX_FRAMES_IN_FLIGHT =
 		VkContext::MAX_FRAMES_IN_FLIGHT;
@@ -139,6 +173,7 @@ private:
 
 	void createUniformBuffers();
 	void updateUniformBuffer(uint32_t currentFrame);
+	void updateScreenSpaceUniformBuffers();
 	void cleanupUniformBuffers();
 
 	void initWindow(const char[]);

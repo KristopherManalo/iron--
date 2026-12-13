@@ -215,8 +215,8 @@ void SpriteRenderer::drawScreenSpace(
 		.extent = ctxt.getSwapChainExtent()
 	};
 
-	//vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
-	//vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+	vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+	vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
 
 	vkCmdBindPipeline(
 		commandBuffer,

@@ -13,12 +13,27 @@
 #include <format>
 #include <types/SpriteSheet.h>
 #include <stdexcept>
+#include <ranges>
+#include <vulkan/vulkan_core.h>
+
 
 DebugOverlay::DebugOverlay(
 	VkContext& ctxt,
 	SpriteRenderer& renderer
 ) : ctxt(ctxt), 
 	renderer(renderer) {
+	//for (size_t i = 0; i < ROW_NUMBERS	; ++i) {
+	//	rows[i] = i*rowHeight;
+	//}
+	rows.resize(ROW_NUMBERS);
+	for (size_t i = 0; i < rows.size(); ++i) {
+		rows[i] = DebugRow{
+			.leftCursor = leftMargin,
+			.rightCursor = 720.0f - rightMargin,
+			.yPosition = i * rowHeight + CHAR_HEIGHT
+		};
+	}
+	this;
 }
 
 DebugOverlay::~DebugOverlay() {
@@ -52,13 +67,30 @@ void DebugOverlay::cleanup() {
 	font.reset();
 }
 
+void DebugOverlay::recreateRows() {
+	rows.resize(ROW_NUMBERS);
+	//std::cout << "Extent width = " << ctxt.getSwapChainExtent().width << std::endl;
+	for (size_t i = 0; i < rows.size(); ++i) {
+		rows[i] = DebugRow{
+			.leftCursor = leftMargin,
+			.rightCursor = extent.width - rightMargin,
+			.yPosition = i * rowHeight + CHAR_HEIGHT
+		};
+	}
+}
+
+void DebugOverlay::resize(VkExtent2D newExtent) {
+	std::cout << std::format("newExtent: {}, {}\n", newExtent.width, newExtent.height);
+	extent = newExtent;
+	recreateRows();
+}
+
 void DebugOverlay::print(
 	const std::string& text,
-	glm::vec2 position
+	glm::vec2 position,
+	glm::vec4 color
 ) {
 	glm::vec2 cursor = position;
-#define SPACE_OFFSET 50.0
-#define CHAR_OFFSET 50.0
 	for (char c : text) {
 		if (c == ' ') {
 			cursor = { cursor.x + SPACE_OFFSET, cursor.y };
@@ -75,13 +107,76 @@ void DebugOverlay::print(
 		instances.push_back(
 			SpriteInstance{
 				glm::vec3(cursor, 0.0f),
-				glm::vec2(100.0f, 100.0f),
+				glm::vec2(CHAR_WIDTH, CHAR_HEIGHT),
 				0.0f,
-				glm::vec4(0.0f, 0.0f, 0.0f, 1.0f),
+				color,
 				*index
 			}
 		);
 		cursor = { cursor.x + CHAR_OFFSET, cursor.y };
+	}
+}
+
+void DebugOverlay::printLeft(
+	const std::string& text,
+	int row,
+	glm::vec4 color
+) {
+	for (char c : text) {
+		if (c == ' ') {
+			rows[row].leftCursor += SPACE_OFFSET;
+			continue;
+		}
+		auto index = font->getGlyphIndex(c);
+		if (!index.has_value()) {
+			std::cout << std::format("could not find {}", c) << std::endl;
+			continue;
+		}
+		instances.push_back(
+			SpriteInstance{
+				glm::vec3(rows[row].leftCursor, rows[row].yPosition, 0.0f),
+				glm::vec2(CHAR_WIDTH, CHAR_HEIGHT),
+				0.0f,
+				color,
+				*index
+			}
+		);
+		rows[row].leftCursor += CHAR_OFFSET;
+	}
+}
+
+void DebugOverlay::printRight(
+	const std::string& text,
+	int row,
+	glm::vec4 color
+) {
+	//std::cout
+	//	<< "Swapchain extent: "
+	//	<< ctxt.getSwapChainExtent().width << "x"
+	//	<< ctxt.getSwapChainExtent().height
+	//	<< "\nRight cursor: " << rows[row].rightCursor
+	//	<< "\nScreen projection width: " << "idk"
+	//	<< std::endl;
+	for (char c : text | std::views::reverse) {
+		if (c == ' ') {
+			rows[row].rightCursor -= SPACE_OFFSET;
+			continue;
+		}
+		auto index = font->getGlyphIndex(c);
+		if (!index.has_value()) {
+			std::cout << std::format("could not find {}", c) << std::endl;
+			continue;
+		}
+		instances.push_back(
+			SpriteInstance{
+				glm::vec3(rows[row].rightCursor, rows[row].yPosition, 0.0f),
+				glm::vec2(CHAR_WIDTH, CHAR_HEIGHT),
+				0.0f,
+				color,
+				*index
+			}
+		);
+		rows[row].rightCursor -= CHAR_OFFSET;
 	}
 }
 
@@ -111,6 +206,8 @@ void DebugOverlay::draw() {
 		glyphIDs.pop_back();
 	}
 
+	recreateRows();
+
 	//std::cout
 	//	<< "Overlay instances: " << instances.size()
 	//	<< ", tracked glyph IDs: " << glyphIDs.size()
@@ -121,15 +218,12 @@ void DebugOverlay::draw() {
 	instances.clear();
 }
 
-//void DebugOverlay::draw() {
-//	const uint32_t sheetIndex = font->getSpriteSheetIndex();
-//
-//	for (const auto& instance : instances) {
-//		renderer.addSprite(sheetIndex, instance);
-//	}
-//
-//	instances.clear();
-//}
+void DebugOverlay::clear() {
+	for (auto glyph : glyphIDs) {
+		renderer.deleteSprite(glyph);
+	}
+	glyphIDs.clear();
+}
 
 uint32_t DebugOverlay::getSheetIndex() const {
 	return font->getSpriteSheetIndex();

@@ -184,6 +184,8 @@ void Renderer::recreateSwapChain() {
 		VK_NULL_HANDLE
 	);
 
+	resize({ static_cast<uint32_t>(width), static_cast<uint32_t>(height) });
+
 	framebufferResized = false;
 }
 
@@ -203,6 +205,10 @@ void Renderer::setFocusCallback(FocusCallback callback) {
 	onFocusCallback = std::move(callback);
 }
 
+void Renderer::setMoveCallback(MoveCallback callback) {
+	onMoveCallback = std::move(callback);
+}
+
 void Renderer::framebufferResizeCallback(
 	GLFWwindow* window,
 	int width,
@@ -219,7 +225,6 @@ void Renderer::framebufferResizeCallback(
 	if (renderer->onResizeCallback) {
 		renderer->onResizeCallback(width, height);
 	}
-
 }
 
 bool Renderer::shouldClose() const {
@@ -427,6 +432,43 @@ void Renderer::drawFrame(
 	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
 
+void Renderer::printAbsolute(
+	std::string text,
+	glm::vec3 pos,
+	glm::vec4 color
+) {
+	debugOverlay.print(
+		text,
+		pos,
+		color
+	);
+}
+
+void Renderer::printLeftAligned(
+	std::string text,
+	int row,
+	glm::vec4 color
+) {
+	//debugOverlay.print(text, position, color);
+	debugOverlay.printLeft(text, row, color);
+}
+
+void Renderer::printRightAligned(
+	std::string text,
+	int row,
+	glm::vec4 color
+) {
+	debugOverlay.printRight(text, row, color);
+}
+
+void Renderer::flush() {
+	debugOverlay.draw();
+}
+
+void Renderer::clearDebugText() {
+	debugOverlay.clear();
+}
+
 void Renderer::recordCommandBuffer(
 	VkCommandBuffer commandBuffer,
 	uint32_t imageIndex,
@@ -471,17 +513,20 @@ void Renderer::recordCommandBuffer(
 	// meshRenderer.draw(commandBuffer);
 	triangleRenderer.draw(commandBuffer);
 
-	if (showDebug) {
-		debugOverlay.print(
-			"Test: Hello World!", 
-			{ 100.0f, 100.0f }
-		);
-		debugOverlay.draw();
-	}
-	else {
-		debugOverlay.print(" ", {0.0f, 0.0f});
-		debugOverlay.draw();
-	}
+	//if (showDebug) {
+	//	debugOverlay.print(
+	//		"Test: Hello World!", 
+	//		{ 30.0f, 30.0f }
+	//	);
+	//	debugOverlay.print(
+	//		"Test: Line 2",
+	//		{ 30.0f, 90.0f }
+	//	);
+	//	debugOverlay.draw();
+	//}
+	//else {
+	//	debugOverlay.clear();
+	//}
 
 	spriteRenderer.draw(commandBuffer, currentFrame);
 	spriteRenderer.drawScreenSpace(
@@ -546,6 +591,26 @@ void Renderer::updateUniformBuffer(
 	);
 }
 
+void Renderer::updateScreenSpaceUniformBuffers() {
+	VkExtent2D extent = ctxt.getSwapChainExtent();
+
+	CameraUBO ubo{
+		.view = glm::mat4(1.0f),
+		.projection = glm::ortho(
+			0.0f,
+			static_cast<float>(extent.width),
+			0.0f,
+			static_cast<float>(extent.height),
+			-1.0f,
+			1.0f
+		)
+	};
+
+	for (auto& buffer : screenSpaceUniformBuffers) {
+		buffer->write(&ubo, sizeof(ubo), 0);
+	}
+}
+
 void Renderer::cleanupUniformBuffers() {
 	for (auto& buffer : uniformBuffers) {
 		buffer.reset();
@@ -599,6 +664,16 @@ void Renderer::initWindow(const char progName[]) {
 				static_cast<Renderer*>(glfwGetWindowUserPointer(win));
 			if(renderer && renderer->onFocusCallback) {
 				renderer->onFocusCallback(focused == GLFW_TRUE);
+			}
+		}
+	);
+
+	glfwSetWindowPosCallback(
+		window.get(),
+		[](GLFWwindow* win, int xpos, int ypos) {
+			auto* renderer = static_cast<Renderer*>(glfwGetWindowUserPointer(win));
+			if (renderer && renderer->onMoveCallback) {
+				renderer->onMoveCallback(xpos, ypos);
 			}
 		}
 	);

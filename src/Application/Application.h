@@ -40,4 +40,6 @@ private:
 	void handleFocus(
 		bool focused
 	);
+
+	void handleMove(int xpos, int ypos);
 };
