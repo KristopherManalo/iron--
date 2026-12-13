@@ -13,13 +13,13 @@
 #include <array>
 #include <vulkan/vulkan_core.h>
 
-static constexpr float CHAR_WIDTH = 32.0f;
-static constexpr float CHAR_HEIGHT = 32.0f;
+static constexpr float DEBUG_CHAR_WIDTH = 32.0f;
+static constexpr float DEBUG_CHAR_HEIGHT = 32.0f;
 
-static constexpr float SPACE_OFFSET = CHAR_WIDTH / 2;
-static constexpr float CHAR_OFFSET = CHAR_WIDTH / 2;
+static constexpr float DEBUG_SPACE_OFFSET = DEBUG_CHAR_WIDTH / 2;
+static constexpr float DEBUG_CHAR_OFFSET = DEBUG_CHAR_WIDTH / 2;
 
-static constexpr float LINE_PADDING = 5.0f;
+static constexpr float DEBUG_LINE_PADDING = 5.0f;
 
 static constexpr int ROW_NUMBERS = 20;
 
@@ -88,7 +88,7 @@ private:
 
 	float leftMargin = 10.0f;
 	float rightMargin = 10.0f;
-	float rowHeight = CHAR_WIDTH + LINE_PADDING;
+	float rowHeight = DEBUG_CHAR_WIDTH + DEBUG_LINE_PADDING;
 
 	//std::array<float, ROW_NUMBERS> rows;
 	std::vector<DebugRow> rows;

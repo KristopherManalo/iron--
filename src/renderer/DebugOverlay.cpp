@@ -30,7 +30,7 @@ DebugOverlay::DebugOverlay(
 		rows[i] = DebugRow{
 			.leftCursor = leftMargin,
 			.rightCursor = 720.0f - rightMargin,
-			.yPosition = i * rowHeight + CHAR_HEIGHT
+			.yPosition = i * rowHeight + DEBUG_CHAR_HEIGHT
 		};
 	}
 	this;
@@ -74,7 +74,7 @@ void DebugOverlay::recreateRows() {
 		rows[i] = DebugRow{
 			.leftCursor = leftMargin,
 			.rightCursor = extent.width - rightMargin,
-			.yPosition = i * rowHeight + CHAR_HEIGHT
+			.yPosition = i * rowHeight + DEBUG_CHAR_HEIGHT
 		};
 	}
 }
@@ -93,7 +93,7 @@ void DebugOverlay::print(
 	glm::vec2 cursor = position;
 	for (char c : text) {
 		if (c == ' ') {
-			cursor = { cursor.x + SPACE_OFFSET, cursor.y };
+			cursor = { cursor.x + DEBUG_SPACE_OFFSET, cursor.y };
 			continue;
 		}
 
@@ -107,13 +107,13 @@ void DebugOverlay::print(
 		instances.push_back(
 			SpriteInstance{
 				glm::vec3(cursor, 0.0f),
-				glm::vec2(CHAR_WIDTH, CHAR_HEIGHT),
+				glm::vec2(DEBUG_CHAR_WIDTH, DEBUG_CHAR_HEIGHT),
 				0.0f,
 				color,
 				*index
 			}
 		);
-		cursor = { cursor.x + CHAR_OFFSET, cursor.y };
+		cursor = { cursor.x + DEBUG_CHAR_OFFSET, cursor.y };
 	}
 }
 
@@ -124,7 +124,7 @@ void DebugOverlay::printLeft(
 ) {
 	for (char c : text) {
 		if (c == ' ') {
-			rows[row].leftCursor += SPACE_OFFSET;
+			rows[row].leftCursor += DEBUG_SPACE_OFFSET;
 			continue;
 		}
 		auto index = font->getGlyphIndex(c);
@@ -135,13 +135,13 @@ void DebugOverlay::printLeft(
 		instances.push_back(
 			SpriteInstance{
 				glm::vec3(rows[row].leftCursor, rows[row].yPosition, 0.0f),
-				glm::vec2(CHAR_WIDTH, CHAR_HEIGHT),
+				glm::vec2(DEBUG_CHAR_WIDTH, DEBUG_CHAR_HEIGHT),
 				0.0f,
 				color,
 				*index
 			}
 		);
-		rows[row].leftCursor += CHAR_OFFSET;
+		rows[row].leftCursor += DEBUG_CHAR_OFFSET;
 	}
 }
 
@@ -159,7 +159,7 @@ void DebugOverlay::printRight(
 	//	<< std::endl;
 	for (char c : text | std::views::reverse) {
 		if (c == ' ') {
-			rows[row].rightCursor -= SPACE_OFFSET;
+			rows[row].rightCursor -= DEBUG_SPACE_OFFSET;
 			continue;
 		}
 		auto index = font->getGlyphIndex(c);
@@ -170,13 +170,13 @@ void DebugOverlay::printRight(
 		instances.push_back(
 			SpriteInstance{
 				glm::vec3(rows[row].rightCursor, rows[row].yPosition, 0.0f),
-				glm::vec2(CHAR_WIDTH, CHAR_HEIGHT),
+				glm::vec2(DEBUG_CHAR_WIDTH, DEBUG_CHAR_HEIGHT),
 				0.0f,
 				color,
 				*index
 			}
 		);
-		rows[row].rightCursor -= CHAR_OFFSET;
+		rows[row].rightCursor -= DEBUG_CHAR_OFFSET;
 	}
 }
 
