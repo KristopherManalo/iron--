@@ -69,13 +69,10 @@ vOut vertexMain(vIn input) {
     float2 scaledPosition = input.position.xy
         * input.instanceScale;
 
-    /*
-float2 rotatedPosition = rotate2D(
-    scaledPosition,
-    input.instanceRotation
-);
-*/
-    float2 rotatedPosition = scaledPosition;
+    float2 rotatedPosition = rotate2D(
+        scaledPosition,
+        input.instanceRotation
+    );
 
     float3 worldPosition = float3(
         rotatedPosition + input.instancePosition.xy,
