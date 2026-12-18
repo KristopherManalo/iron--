@@ -19,9 +19,22 @@ public:
 		GLFWwindow* window,
 		const char* iconPath
 	);
+
+	void recordFrame(float frameTime);
+	void calculateStats();
 private:
 	const char* PROGRAM_NAME = "iron--";
 	Renderer renderer;
+
+    static constexpr size_t SAMPLE_COUNT = 5000;
+    std::array<float, SAMPLE_COUNT> frameTimes{};
+    size_t sampleIndex = 0;
+    size_t sampleCount = 0;
+
+    float fps = 0;
+    float fps99 = 0;
+    float fps99p9 = 0;
+	float frameTimeSum = 0;
 
 	bool keys[GLFW_KEY_LAST + 1] = { false };
 
@@ -42,4 +55,5 @@ private:
 	);
 
 	void handleMove(int xpos, int ypos);
+
 };

@@ -3,7 +3,7 @@
 
 // Uncomment to enable uncapped presentation.
 // Only active in debug builds.
-//#define PRESENT_MODE_UNCAPPED
+#define PRESENT_MODE_UNCAPPED
 
 //#define IN_TITLE_SHOW_FPS
 

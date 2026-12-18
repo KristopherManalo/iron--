@@ -50,6 +50,8 @@ public:
 	const FrameData& getFrameData(size_t index) const;
 
 	VkSemaphore getRenderFinishedSemaphore(size_t imageIndex) const;
+
+	const std::string getDeviceName() const;
 #pragma endregion getters
 
 	/// @brief Finds a Vulkan memory type 
@@ -118,6 +120,8 @@ private:
 		std::vector<VkSurfaceFormatKHR> formats;
 		std::vector<VkPresentModeKHR> presentModes;
 	};
+
+	std::string deviceName;
 
 #pragma region initializers
 	void createInstance();
