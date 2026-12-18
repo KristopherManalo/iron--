@@ -1,6 +1,6 @@
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
-
+#include <chrono>
 
 #include "renderer/Renderer.h"
 
@@ -26,15 +26,28 @@ private:
 	const char* PROGRAM_NAME = "iron--";
 	Renderer renderer;
 
+	struct FrameSample {
+		std::chrono::steady_clock::time_point timestamp;
+
+		float frameTime;
+		float commandRecordingTime;
+		float bufferUpdateTime;
+		float queueSubmitTime;
+		float presentTime;
+
+		float gpuFrameTime;
+	};
+	static constexpr auto SAMPLE_WINDOW = std::chrono::seconds(1);
     static constexpr size_t SAMPLE_COUNT = 5000;
-    std::array<float, SAMPLE_COUNT> frameTimes{};
+    std::array<FrameSample, SAMPLE_COUNT> frameTimes{};
     size_t sampleIndex = 0;
+	size_t samplePrev = 0;
     size_t sampleCount = 0;
 
     float fps = 0;
     float fps99 = 0;
     float fps99p9 = 0;
-	float frameTimeSum = 0;
+	double frameTimeSum = 0.0;
 
 	bool keys[GLFW_KEY_LAST + 1] = { false };
 

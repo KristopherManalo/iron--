@@ -85,6 +85,7 @@ vOut vertexMain(vIn input) {
         camera.projection,
         mul(camera.view, position)
     );
+
     output.tint = input.instanceTint;
 
     SpriteUV sprite = atlasSprites[input.spriteIndex];

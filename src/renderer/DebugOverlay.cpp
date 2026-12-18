@@ -49,7 +49,8 @@ void DebugOverlay::loadFont(
 	uint32_t sheetIndex = renderer.loadSpriteSheet(
 		path, 
 		sprites,
-		RenderSpace::Screen
+		RenderSpace::Screen,
+		100000
 	);
 
 	if (font != nullptr) {
@@ -191,7 +192,7 @@ void DebugOverlay::draw() {
 					"DebugOverlay: failed to retrieve sprite"
 				);
 			}
-			if (sprite) {
+			if (*sprite != instances[i]) {
 				*sprite = instances[i];
 			}
 		}

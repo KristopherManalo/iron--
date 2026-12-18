@@ -16,6 +16,10 @@
 #include <types/SpriteUV.h>
 #include <utility>
 #include <glm/gtc/matrix_transform.hpp>
+#include <iostream>
+#include <chrono>
+
+using Clock = std::chrono::steady_clock;
 
 Renderer::Renderer() :
 	camera(16.0f, 9.0f),
@@ -61,7 +65,8 @@ void Renderer::initialize(
 		spriteRenderer.loadSpriteSheet(
 			"assets/sprites/test.png",
 			atlasSprites,
-			RenderSpace::World
+			RenderSpace::World,
+			1000000
 		);
 	const std::vector<SpriteUV> mamboUV = { 
 		{ { 0.0f, 0.0f },{ 1.0f, 1.0f } }
@@ -191,6 +196,10 @@ void Renderer::recreateSwapChain() {
 
 GLFWwindow* Renderer::getWindow() const {
 	return window.get();
+}
+
+double Renderer::getGPUFrameTime() const {
+	return this->gpuFrameTime;
 }
 
 void Renderer::setResizeCallback(ResizeCallback callback) {
@@ -334,11 +343,27 @@ void Renderer::drawFrame(
 			UINT64_MAX
 		) != VK_SUCCESS) {
 			throw std::runtime_error(
-				"Failed waiting for image fence!"
+				"Failed waiting for image fence"
 			);
 		}
 	}
 	imagesInFlight[imageIndex] = frame.inFlightFence;
+
+	uint64_t timestamps[2]{};
+	if (frame.hasTimestampResults) {
+		VkResult frameResult = vkGetQueryPoolResults(
+			device,
+			frame.timestampQueryPool,
+			0,
+			2,
+			sizeof(timestamps),
+			timestamps,
+			sizeof(uint64_t),
+			VK_QUERY_RESULT_64_BIT
+		);
+		gpuFrameTime = (timestamps[1] - timestamps[0]) *
+			ctxt.getProperties().limits.timestampPeriod / 1'000'000.0;
+	}
 
 	// Reset command buffer
 	VkCommandBuffer commandBuffer =
@@ -351,16 +376,29 @@ void Renderer::drawFrame(
 	}
 
 
+	auto start = Clock::now();
 	updateUniformBuffer(currentFrame);
 	
+	auto start2 = Clock::now();
 	spriteRenderer.updateInstanceBuffers(currentFrame);
+	instanceBufferUpdateTime = std::chrono::duration<float, std::milli>(
+		Clock::now() - start2
+	).count();
+	bufferUpdateTime = std::chrono::duration<float, std::milli>(
+		Clock::now() - start
+	).count();
 
+	start = Clock::now();
 	// Record rendering commands
 	recordCommandBuffer(
 		commandBuffer, 
 		imageIndex,
-		clearColor
+		clearColor,
+		ctxt.frameData[currentFrame]
 	);
+	commandRecordingTime = std::chrono::duration<float, std::milli>(
+		Clock::now() - start
+	).count();
 
 	// Reset fence 
 	if (vkResetFences(device, 1, &frame.inFlightFence)
@@ -387,6 +425,8 @@ void Renderer::drawFrame(
 		.pSignalSemaphores = &signalSemaphore
 	};
 
+	start = Clock::now();
+
 	if (vkQueueSubmit(
 		ctxt.getGraphicsQueue(),
 		1,
@@ -396,6 +436,9 @@ void Renderer::drawFrame(
 		throw std::runtime_error("Failed to submit draw command!");
 	}
 
+	queueSubmitTime = std::chrono::duration<float, std::milli>(
+		Clock::now() - start
+	).count();
 
 	// Present image
 	VkSwapchainKHR swapChain = ctxt.getSwapChain();
@@ -409,10 +452,15 @@ void Renderer::drawFrame(
 		.pImageIndices = &imageIndex
 	};
 
+	start = Clock::now();
 	result = vkQueuePresentKHR(
 		ctxt.getPresentQueue(),
 		&presentInfo
 	);
+
+	presentTime = std::chrono::duration<float, std::milli>(
+		Clock::now() - start
+	).count();
 
 	if (result != VK_SUCCESS &&
 		result != VK_SUBOPTIMAL_KHR &&
@@ -472,7 +520,8 @@ void Renderer::clearDebugText() {
 void Renderer::recordCommandBuffer(
 	VkCommandBuffer commandBuffer,
 	uint32_t imageIndex,
-	glm::vec4 clearColor
+	glm::vec4 clearColor,
+	FrameData& frame
 ) {
 	VkCommandBufferBeginInfo beginInfo{
 		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO
@@ -503,36 +552,42 @@ void Renderer::recordCommandBuffer(
 		.pClearValues = &clearValue
 	};
 
+	vkCmdResetQueryPool(
+		commandBuffer,
+		frame.timestampQueryPool,
+		0,
+		2
+	);
+
 	vkCmdBeginRenderPass(
 		commandBuffer,
 		&renderPassInfo,
 		VK_SUBPASS_CONTENTS_INLINE
 	);
 
+	vkCmdWriteTimestamp(
+		commandBuffer,
+		VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+		frame.timestampQueryPool,
+		0
+	);
+
 	// Future:
 	// meshRenderer.draw(commandBuffer);
 	triangleRenderer.draw(commandBuffer);
-
-	//if (showDebug) {
-	//	debugOverlay.print(
-	//		"Test: Hello World!", 
-	//		{ 30.0f, 30.0f }
-	//	);
-	//	debugOverlay.print(
-	//		"Test: Line 2",
-	//		{ 30.0f, 90.0f }
-	//	);
-	//	debugOverlay.draw();
-	//}
-	//else {
-	//	debugOverlay.clear();
-	//}
 
 	spriteRenderer.draw(commandBuffer, currentFrame);
 	spriteRenderer.drawScreenSpace(
 		commandBuffer,
 		currentFrame,
 		debugOverlay.getSheetIndex()
+	);
+
+	vkCmdWriteTimestamp(
+		commandBuffer,
+		VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+		frame.timestampQueryPool,
+		1
 	);
 
 	vkCmdEndRenderPass(commandBuffer);
@@ -542,6 +597,7 @@ void Renderer::recordCommandBuffer(
 			"Failed to record command buffer!"
 		);
 	}
+	frame.hasTimestampResults = true;
 }
 
 void Renderer::createUniformBuffers() {

@@ -28,9 +28,12 @@ void VkContext::initialize(GLFWwindow* window) {
 	createCommandBuffers();
 	createFrameData();
 	createRenderFinishedSemaphores();
+	createQueryPools();
 }
 
 void VkContext::cleanup() {
+	cleanupQueryPools();
+
 	cleanupSwapChain();
 
 	cleanupCommandBuffers();
@@ -134,6 +137,10 @@ VkSemaphore VkContext::getRenderFinishedSemaphore(
 
 const std::string VkContext::getDeviceName() const {
 	return this->deviceName;
+}
+
+VkPhysicalDeviceProperties VkContext::getProperties() const {
+	return this->properties;
 }
 
 uint32_t VkContext::findMemoryType(
@@ -244,7 +251,7 @@ void VkContext::pickPhysicalDevice() {
 			break;
 		}
 	}
-	VkPhysicalDeviceProperties properties{};
+	//VkPhysicalDeviceProperties properties{};
 	vkGetPhysicalDeviceProperties(physicalDevice, &properties);
 	//deviceName = properties.deviceName;
 	deviceName.assign(properties.deviceName);
@@ -432,6 +439,16 @@ void VkContext::cleanupSwapChainSemaphores() {
 	renderFinishedSemaphores.clear();
 }
 
+void VkContext::cleanupQueryPools() {
+	for (auto& frame : frameData) {
+		vkDestroyQueryPool(
+			device,
+			frame.timestampQueryPool,
+			nullptr
+		);
+	}
+}
+
 void VkContext::createFrameData() {
 	frameData.resize(MAX_FRAMES_IN_FLIGHT);
 
@@ -475,6 +492,27 @@ void VkContext::createRenderFinishedSemaphores() {
 			&renderFinishedSemaphores[i]
 		) != VK_SUCCESS) {
 			throw std::runtime_error("Failed to create sync objects");
+		}
+	}
+}
+
+void VkContext::createQueryPools() {
+	VkQueryPoolCreateInfo queryPoolInfo{
+		.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
+		.queryType = VK_QUERY_TYPE_TIMESTAMP,
+		.queryCount = 2
+	};
+
+	for (auto& frame : frameData) {
+		if (vkCreateQueryPool(
+			device,
+			&queryPoolInfo,
+			nullptr,
+			&frame.timestampQueryPool
+		) != VK_SUCCESS) {
+			throw std::runtime_error(
+				"Failed to create timestamp query pool"
+			);
 		}
 	}
 }

@@ -271,7 +271,8 @@ void SpriteRenderer::drawScreenSpace(
 uint32_t SpriteRenderer::loadSpriteSheet(
 	const std::string& texturePath,
 	const std::vector<SpriteUV>& sprites,
-	RenderSpace space
+	RenderSpace space,
+	uint32_t maxInstances
 ) {
 	spriteSheets.push_back(
 		std::make_unique<SpriteSheet>(
@@ -279,8 +280,13 @@ uint32_t SpriteRenderer::loadSpriteSheet(
 			texturePath,
 			sprites,
 			space,
-			1000000
+			maxInstances
 		)
+	);
+	std::array<bool, VkContext::MAX_FRAMES_IN_FLIGHT> dirtyFrames;
+	dirtyFrames.fill(true);
+	dirty.push_back(
+		dirtyFrames
 	);
 	return static_cast<uint32_t>(spriteSheets.size() - 1);
 }
@@ -299,6 +305,11 @@ SpriteID SpriteRenderer::addSprite(
 ) {
 	uint32_t spriteLocation 
 		= spriteSheets[sheetIndex]->addSprite(instance);
+
+	for (auto& frameDirty : dirty[sheetIndex]) {
+		frameDirty = true;
+	}
+
 	return SpriteID{ 
 		sheetIndex,
 		static_cast<uint32_t>(spriteLocation)
@@ -311,7 +322,11 @@ bool SpriteRenderer::deleteSprite(
 	if (id.sheetIndex >= spriteSheets.size()) {
 		return false;
 	}
-	return spriteSheets[id.sheetIndex]->deleteSprite(id.sheetID);
+	if (!spriteSheets[id.sheetIndex]->deleteSprite(id.sheetID)) {
+		return false;
+	}
+	dirty[id.sheetIndex].fill(true);
+	return true;
 }
 
 SpriteInstance* SpriteRenderer::getSprite(SpriteID id) {
@@ -326,6 +341,8 @@ SpriteInstance* SpriteRenderer::getSprite(SpriteID id) {
 	if (!location.has_value()) {
 		return nullptr;
 	}
+
+	dirty[id.sheetIndex].fill(true);
 
 	auto batch = spriteSheets[id.sheetIndex]->getSprites();
 
@@ -1286,6 +1303,11 @@ void SpriteRenderer::createInstanceBuffer(
 
 void SpriteRenderer::createInstanceBuffers() {
 	instanceBuffers.resize(spriteSheets.size());
+	dirty.resize(
+		spriteSheets.size(),
+		std::array<bool, 
+		static_cast<uint32_t>(VkContext::MAX_FRAMES_IN_FLIGHT)>{}
+	);
 
 	for (size_t sheet = 0; sheet < spriteSheets.size(); ++sheet) {
 		for (size_t frame = 0;
@@ -1309,9 +1331,12 @@ void SpriteRenderer::updateInstanceBuffers(
 	uint32_t currentFrame
 ) {
 	for (size_t i = 0; i < spriteSheets.size(); ++i) {
+		if (!dirty[i][currentFrame]) continue;
+
 		auto batch = spriteSheets[i]->getSprites();
 
 		if (batch->empty()) {
+			dirty[i][currentFrame] = false;
 			continue;
 		}
 
@@ -1321,6 +1346,9 @@ void SpriteRenderer::updateInstanceBuffers(
 			batch->size() * sizeof(SpriteInstance),
 			0
 		);
+
+		dirty[i][currentFrame] = false;
 	}
+
 }
 

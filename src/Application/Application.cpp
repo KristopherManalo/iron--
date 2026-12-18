@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <iterator>
 #include <string>
+#include <chrono>
 
 void Application::run() {
 #ifndef NDEBUG
@@ -71,22 +72,49 @@ void Application::setWindowIcon(
 
 
 void Application::recordFrame(float frameTime) {
+    auto now = std::chrono::steady_clock::now();
+
+    // Removes expired data
+    while (sampleCount > 0) {
+        size_t oldestIndex =
+            (sampleIndex + SAMPLE_COUNT - sampleCount) % SAMPLE_COUNT;
+        if (now - frameTimes[oldestIndex].timestamp <= SAMPLE_WINDOW) {
+            break;
+        }
+
+        frameTimeSum -= frameTimes[oldestIndex].frameTime;
+        sampleCount--;
+    }
 	//sampleCount = std::min(sampleCount + 1, SAMPLE_COUNT);
     if (sampleCount == SAMPLE_COUNT) {
-        frameTimeSum -= frameTimes[sampleIndex];
+        frameTimeSum -= frameTimes[sampleIndex].frameTime;
+        sampleCount--;
     }
-    else {
-        sampleCount++;
-    }
-	frameTimes[sampleIndex] = frameTime;
+    //else {
+    //    sampleCount++;
+    //}
+    frameTimes[sampleIndex] = { 
+        .timestamp = now, 
+        .frameTime = frameTime,
+        .commandRecordingTime = renderer.commandRecordingTime,
+        .bufferUpdateTime = renderer.bufferUpdateTime,
+        .queueSubmitTime = renderer.queueSubmitTime,
+        .presentTime = renderer.presentTime
+    };
     frameTimeSum += frameTime;
+    samplePrev = sampleIndex;
 	sampleIndex = (sampleIndex + 1) % SAMPLE_COUNT;
+    sampleCount++;
 }
 
 void Application::calculateStats() {
     std::array<float, SAMPLE_COUNT> samples{};
 
-    samples = frameTimes;
+    for (size_t i = 0; i < sampleCount; ++i) {
+        size_t index = (sampleIndex + SAMPLE_COUNT - sampleCount + i) % SAMPLE_COUNT;
+
+        samples[i] = frameTimes[index].frameTime;
+    }
 
     fps = 1000.0f * sampleCount / frameTimeSum;
 
@@ -138,36 +166,79 @@ void Application::mainLoop() {
         if (elapsedTime > 50.0f) {
 			calculateStats();
             elapsedTime = 0.0f;
-        }
-        else {
-            elapsedTime += deltaTime;
-        }
         
 
 		constexpr auto FPS_FORMAT_STRING = "{:.2f}";
+        constexpr auto FRAME_TIME_FORMAT_STRING = "{:.4f}";
 #ifdef IN_TITLE_SHOW_FPS
             glfwSetWindowTitle(
                 renderer.getWindow(),
-                std::format("{} | FPS: " + FPS_FORMAT_STRING, PROGRAM_NAME, fps).c_str()
+                std::format("{} | FPS: {:.2f}", PROGRAM_NAME, fps).c_str()
             );
 #endif
         if (renderer.showDebug) {
             renderer.printLeftAligned(
-                "Frame time: " + std::to_string(deltaTime) + " ms",
+                "Scene: NULL",
                 0
             );
             renderer.printLeftAligned(
+                "Frame time: " + std::format(
+                    FRAME_TIME_FORMAT_STRING, deltaTime) + " ms",
+                1
+            );
+            renderer.printLeftAligned(
                 "Avg: " + std::format(FPS_FORMAT_STRING, fps) + " fps",
-                1,
+                2,
                 {0.0f, 0.9f, 0.0f, 1.0f}
             );
             renderer.printLeftAligned(
                 "1.%L: " + std::format(FPS_FORMAT_STRING, fps99) + " fps",
-                2
+                3
             );
             renderer.printLeftAligned(
                 ".1%L: " + std::format(FPS_FORMAT_STRING, fps99p9) + " fps",
-                3
+                4
+            );
+
+            renderer.printLeftAligned(
+                "Frametime components:",
+                6
+            );
+            auto& curr = frameTimes[samplePrev];
+            renderer.printLeftAligned(
+                "   Command recording " + std::format(
+						FRAME_TIME_FORMAT_STRING, 
+						curr.commandRecordingTime
+				) + " ms",
+                7
+            );
+            renderer.printLeftAligned(
+                "   Buffer updating   " + std::format(
+						FRAME_TIME_FORMAT_STRING, 
+						curr.bufferUpdateTime
+				) + " ms",
+                8
+            );
+            renderer.printLeftAligned(
+                "     Instance buffer updating   " + std::format(
+						FRAME_TIME_FORMAT_STRING, 
+					    renderer.instanceBufferUpdateTime	
+				) + " ms",
+                9
+            );
+            renderer.printLeftAligned(
+                "   Queue Submitting  " + std::format(
+						FRAME_TIME_FORMAT_STRING, 
+						curr.queueSubmitTime
+				) + " ms",
+                10
+            );
+            renderer.printLeftAligned(
+                "   Presenting        " + std::format(
+						FRAME_TIME_FORMAT_STRING, 
+						curr.presentTime
+				) + " ms",
+                11
             );
             renderer.printRightAligned(
                 "Device: " + renderer.ctxt.getDeviceName(),
@@ -176,10 +247,11 @@ void Application::mainLoop() {
                 0
             );
             renderer.printRightAligned(
-                "Test: Hello World!",
+                "GPU Frame time: " + std::format(
+                    FRAME_TIME_FORMAT_STRING, renderer.getGPUFrameTime()) + " ms",
                 1
             );
-#define TEST_ALPHABET
+//#define TEST_ALPHABET
 #ifdef TEST_ALPHABET
             renderer.printRightAligned(
                 "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
@@ -212,6 +284,10 @@ void Application::mainLoop() {
             renderer.clearDebugText();
         }
         debugWasVisible = renderer.showDebug;
+        }
+        else {
+            elapsedTime += deltaTime;
+        }
     }
 }
 

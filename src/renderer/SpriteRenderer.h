@@ -75,7 +75,8 @@ public:
 	uint32_t loadSpriteSheet(
 		const std::string& texturePath,
 		const std::vector<SpriteUV>& sprites,
-		RenderSpace space
+		RenderSpace space,
+		uint32_t maxInstances = 252
 	);
 
 	/*
@@ -151,6 +152,9 @@ private:
 		VkContext::MAX_FRAMES_IN_FLIGHT
 	>> instanceBuffers;
 	uint32_t instanceCount = 0;
+	std::vector<
+		std::array<bool, VkContext::MAX_FRAMES_IN_FLIGHT
+	>> dirty;
 
 	std::vector<std::array<
 		VkDescriptorSet,
@@ -172,7 +176,7 @@ private:
 			VkContext::MAX_FRAMES_IN_FLIGHT>&
 	);
 
-	void createScreenSpacePipelineLayout();
+	//void createScreenSpacePipelineLayout();
 	void createScreenSpacePipeline();
 
 	//void createScreenSpaceDescriptorSetLayout();
