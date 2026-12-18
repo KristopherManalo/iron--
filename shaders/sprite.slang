@@ -69,10 +69,13 @@ vOut vertexMain(vIn input) {
     float2 scaledPosition = input.position.xy
         * input.instanceScale;
 
-    float2 rotatedPosition = rotate2D(
-        scaledPosition,
-        input.instanceRotation
-    );
+    /*
+float2 rotatedPosition = rotate2D(
+    scaledPosition,
+    input.instanceRotation
+);
+*/
+    float2 rotatedPosition = scaledPosition;
 
     float3 worldPosition = float3(
         rotatedPosition + input.instancePosition.xy,
@@ -85,6 +88,7 @@ vOut vertexMain(vIn input) {
         camera.projection,
         mul(camera.view, position)
     );
+
     output.tint = input.instanceTint;
 
     SpriteUV sprite = atlasSprites[input.spriteIndex];

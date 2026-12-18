@@ -10,6 +10,9 @@
 struct FrameData {
 	VkSemaphore imageAvailableSemaphore;
 	VkFence inFlightFence;
+
+	VkQueryPool timestampQueryPool;
+	bool hasTimestampResults = false;
 };
 
 /// @brief Contains Vulkan environment variables
@@ -17,6 +20,7 @@ struct FrameData {
 class VkContext {
 public:
 	static constexpr size_t MAX_FRAMES_IN_FLIGHT = 3;
+	std::vector<FrameData> frameData;
 
 	/// @brief Initialize context.
 	///
@@ -50,6 +54,8 @@ public:
 	const FrameData& getFrameData(size_t index) const;
 
 	VkSemaphore getRenderFinishedSemaphore(size_t imageIndex) const;
+
+	VkPhysicalDeviceProperties getProperties() const;
 
 	const std::string getDeviceName() const;
 #pragma endregion getters
@@ -95,11 +101,10 @@ private:
 
 	VkCommandPool commandPool = VK_NULL_HANDLE;
 
-	std::vector<FrameData> frameData;
 	std::vector<VkSemaphore> renderFinishedSemaphores;
 	std::vector<VkCommandBuffer> commandBuffers;
 
-
+	VkPhysicalDeviceProperties properties{};
 
 	const std::vector<const char*> validationLayers = {
 		"VK_LAYER_KHRONOS_validation"
@@ -145,12 +150,16 @@ private:
 	void createFrameData();
 
 	void createRenderFinishedSemaphores();
+
+	void createQueryPools();
 #pragma endregion initializers
 
 #pragma region cleanup
 	void cleanupCommandBuffers();
 
 	void cleanupSwapChainSemaphores();
+
+	void cleanupQueryPools();
 #pragma endregion cleanup
 
 #pragma region helpers

@@ -33,6 +33,7 @@
 
 /// @brief Renderer class that polls
 /// sub-renderers to fill a commandbuffer
+/// Exposes buffer and record command buffer frametime
 class Renderer {
 public:
 	using KeyCallback = std::function<void(
@@ -55,6 +56,13 @@ public:
 	VkContext ctxt;
 	Camera camera;
 	bool showDebug = false;
+
+	float bufferUpdateTime = 0.0f;
+	float instanceBufferUpdateTime = 0.0f;
+	float commandRecordingTime = 0.0f;
+	float queueSubmitTime = 0.0f;
+	float presentTime = 0.0f;
+
 	/// @briefInitializes any necesarry
 	/// sub-renderers
 	Renderer();
@@ -108,6 +116,8 @@ public:
 
 	GLFWwindow* getWindow() const;
 
+	double getGPUFrameTime() const;
+
 	void setResizeCallback(ResizeCallback callback);
 
 	void setKeyCallback(KeyCallback callback);
@@ -155,13 +165,16 @@ private:
 		VkContext::MAX_FRAMES_IN_FLIGHT
 	> screenSpaceUniformBuffers;
 
+	double gpuFrameTime;
+
 	void createFramebuffers();
 	void cleanupFramebuffers();
 
 	void recordCommandBuffer(
-		VkCommandBuffer,
-		uint32_t,
-		glm::vec4
+		VkCommandBuffer commandBuffer,
+		uint32_t imageIndex,
+		glm::vec4 clearColor,
+		FrameData& frame
 	);
 
 	static void framebufferResizeCallback(
