@@ -132,6 +132,10 @@ VkSemaphore VkContext::getRenderFinishedSemaphore(
 	return renderFinishedSemaphores.at(imageIndex);
 }
 
+const std::string VkContext::getDeviceName() const {
+	return this->deviceName;
+}
+
 uint32_t VkContext::findMemoryType(
 	uint32_t typeFilter,
 	VkMemoryPropertyFlags properties
@@ -240,13 +244,15 @@ void VkContext::pickPhysicalDevice() {
 			break;
 		}
 	}
+	VkPhysicalDeviceProperties properties{};
+	vkGetPhysicalDeviceProperties(physicalDevice, &properties);
+	//deviceName = properties.deviceName;
+	deviceName.assign(properties.deviceName);
 
 	if (enableValidationLayers) {
-		VkPhysicalDeviceProperties properties{};
-		vkGetPhysicalDeviceProperties(physicalDevice, &properties);
-
-		std::cout << "Selected GPU: " 
-			<< properties.deviceName << std::endl;
+		std::cout << "Selected GPU: "
+			//<< properties.deviceName << std::endl;
+			<< deviceName << std::endl;
 	}
 }
 

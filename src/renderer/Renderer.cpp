@@ -92,8 +92,8 @@ void Renderer::initialize(
 	);
 
 	std::vector<SpriteInstance> instances;
-	constexpr uint32_t columns = 10;
-	constexpr uint32_t rows = 10;
+	constexpr uint32_t columns = 1000;
+	constexpr uint32_t rows = 1000;
 	constexpr float spacing = 0.5f;
 
 	const std::vector<glm::vec4> tints = {

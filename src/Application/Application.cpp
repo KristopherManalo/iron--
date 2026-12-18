@@ -69,83 +69,143 @@ void Application::setWindowIcon(
     }
 }
 
+
+void Application::recordFrame(float frameTime) {
+	//sampleCount = std::min(sampleCount + 1, SAMPLE_COUNT);
+    if (sampleCount == SAMPLE_COUNT) {
+        frameTimeSum -= frameTimes[sampleIndex];
+    }
+    else {
+        sampleCount++;
+    }
+	frameTimes[sampleIndex] = frameTime;
+    frameTimeSum += frameTime;
+	sampleIndex = (sampleIndex + 1) % SAMPLE_COUNT;
+}
+
+void Application::calculateStats() {
+    std::array<float, SAMPLE_COUNT> samples{};
+
+    samples = frameTimes;
+
+    fps = 1000.0f * sampleCount / frameTimeSum;
+
+    std::sort(samples.begin(), samples.begin() + sampleCount);
+
+    float p99 = samples[
+        static_cast<size_t>(std::ceil(sampleCount * 0.99f)) - 1
+    ];
+
+    fps99 = 1000.0f / p99;
+
+    float p99p9 = samples[
+        static_cast<size_t>(std::ceil(sampleCount * 0.999f)) - 1
+    ];
+
+    fps99p9 = 1000.0f / p99p9;
+}
+
 void Application::mainLoop() {
     using Clock = std::chrono::steady_clock;
     std::cout << "Press spacebar to quit\n" << std::endl;
 
-    auto lastTime = Clock::now();
-    int frameCount = 0;
-    auto lastTime2 = lastTime;
-
     bool debugWasVisible = false;
-    int fps = 0;
+    auto previousFrame = Clock::now();
+
+    float elapsedTime = 0.0f;
+
     while (!renderer.shouldClose()) {
-        auto currentTime = Clock::now();
-        float deltaTime = std::chrono::duration<float>(currentTime - lastTime).count();
-        lastTime = currentTime;
+        //auto currentTime = Clock::now();
+        auto currentFrame = Clock::now();
+        float deltaTime = std::chrono::duration<float, std::milli>(
+            currentFrame - previousFrame
+        ).count();
+        recordFrame(deltaTime);
+        previousFrame = currentFrame;
 
         renderer.pollEvents();
         processMovement(deltaTime);
 
 #ifndef NDEBUG
 		if (renderer.framebufferResized) {
-			renderer.framebufferResized = false;
-			renderer.recreateSwapChain();
+			//renderer.framebufferResized = false;
+			//renderer.recreateSwapChain();
             std::cout << "WAS RESIZED :3" << std::endl;
 		}
 #endif
-
         renderer.drawFrame();
 
+        if (elapsedTime > 50.0f) {
+			calculateStats();
+            elapsedTime = 0.0f;
+        }
+        else {
+            elapsedTime += deltaTime;
+        }
+        
 
-        frameCount++;
-
-        currentTime = std::chrono::steady_clock::now();
-        float elapsed = std::chrono::duration<float>(
-            currentTime - lastTime2
-        ).count();
-
-        if (elapsed >= 0.5f) {
-            fps = static_cast<int>(frameCount / elapsed);
-
+		constexpr auto FPS_FORMAT_STRING = "{:.2f}";
 #ifdef IN_TITLE_SHOW_FPS
             glfwSetWindowTitle(
                 renderer.getWindow(),
-                std::format("{} | FPS: {}", PROGRAM_NAME, fps).c_str()
+                std::format("{} | FPS: " + FPS_FORMAT_STRING, PROGRAM_NAME, fps).c_str()
             );
 #endif
-            frameCount = 0;
-            lastTime2 = currentTime;
-        }
-
         if (renderer.showDebug) {
-            //renderer.debugPrintLeftAligned(
-            //    "Test: Hello world!",
-            //    { 30.0f, 50.0f, 0.0f }
-            //);
             renderer.printLeftAligned(
-                std::to_string(fps) + " fps",
-                //{ 30.0f, 40.0f, 0.0f },
-                0,
+                "Frame time: " + std::to_string(deltaTime) + " ms",
+                0
+            );
+            renderer.printLeftAligned(
+                "Avg: " + std::format(FPS_FORMAT_STRING, fps) + " fps",
+                1,
                 {0.0f, 0.9f, 0.0f, 1.0f}
             );
             renderer.printLeftAligned(
-                "Test: Hello World!",
-                1
+                "1.%L: " + std::format(FPS_FORMAT_STRING, fps99) + " fps",
+                2
+            );
+            renderer.printLeftAligned(
+                ".1%L: " + std::format(FPS_FORMAT_STRING, fps99p9) + " fps",
+                3
             );
             renderer.printRightAligned(
-                "Test: Hello World!",
+                "Device: " + renderer.ctxt.getDeviceName(),
+                //std::to_string(ren)
+                //"Test: Hello World!",
                 0
             );
-    //        renderer.printAbsolute(
-    //            "A",
-				////{1000.0f, 30.0f, 0.0f}
-    //            { 960.0f, 540.0f, 0.0f }
-    //        );
             renderer.printRightAligned(
                 "Test: Hello World!",
                 1
             );
+#define TEST_ALPHABET
+#ifdef TEST_ALPHABET
+            renderer.printRightAligned(
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+                3
+            );
+            renderer.printRightAligned(
+				"abcdefghijklmnopqrstuvwxyz",
+                4
+            );
+            renderer.printRightAligned(
+				"0123456789",
+                5
+            );
+            renderer.printRightAligned(
+				"!@#$%^&*()",
+                6
+            );
+            renderer.printRightAligned(
+				",./<>?;':",
+                7
+            );
+            renderer.printRightAligned(
+				"[]\\{}|-=_+`~",
+                8
+            );
+#endif
             renderer.flush();
         }
         else if (debugWasVisible) {
@@ -184,7 +244,7 @@ void Application::resetKeys() {
 }
 
 void Application::processMovement(float deltaTime) {
-    const float cameraSpeed = 2.5f * deltaTime;
+    const float cameraSpeed = 0.0025f * deltaTime;
 
     if (keys[GLFW_KEY_W]) {
         renderer.camera.position.y += cameraSpeed;

@@ -52,6 +52,7 @@ public:
 		int xpos, int ypos
 	)>;
 
+	VkContext ctxt;
 	Camera camera;
 	bool showDebug = false;
 	/// @briefInitializes any necesarry
@@ -136,7 +137,6 @@ private:
 
 	std::vector<VkFence> imagesInFlight;
 
-	VkContext ctxt;
 	RenderPassManager renderPassManager;
 
 	TriangleRenderer triangleRenderer;

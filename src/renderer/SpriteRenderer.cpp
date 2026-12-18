@@ -279,7 +279,7 @@ uint32_t SpriteRenderer::loadSpriteSheet(
 			texturePath,
 			sprites,
 			space,
-			10000
+			1000000
 		)
 	);
 	return static_cast<uint32_t>(spriteSheets.size() - 1);

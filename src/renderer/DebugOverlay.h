@@ -16,8 +16,8 @@
 static constexpr float DEBUG_CHAR_WIDTH = 32.0f;
 static constexpr float DEBUG_CHAR_HEIGHT = 32.0f;
 
-static constexpr float DEBUG_SPACE_OFFSET = DEBUG_CHAR_WIDTH / 2;
-static constexpr float DEBUG_CHAR_OFFSET = DEBUG_CHAR_WIDTH / 2;
+static constexpr float DEBUG_SPACE_OFFSET = DEBUG_CHAR_WIDTH / 2 + 2.0f;
+static constexpr float DEBUG_CHAR_OFFSET = DEBUG_CHAR_WIDTH / 2 + 2.0f;
 
 static constexpr float DEBUG_LINE_PADDING = 5.0f;
 
