@@ -27,6 +27,7 @@ jobs:
             ninja-build \
             g++ \
             libvulkan-dev \
+            vulkan-utility-libraries-dev \
             mesa-vulkan-drivers \
             vulkan-validationlayers \
             libgl-dev \
