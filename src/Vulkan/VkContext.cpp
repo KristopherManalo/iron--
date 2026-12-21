@@ -581,32 +581,32 @@ VkSurfaceFormatKHR VkContext::chooseSwapSurfaceFormat(
 VkPresentModeKHR VkContext::chooseSwapPresentMode(
 	const std::vector<VkPresentModeKHR>& availablePresentModes
 ) {
-#ifndef PRESENT_MODE_UNCAPPED
-	std::cout << "MODE FIFO Hard coded" << std::endl;
-	return VK_PRESENT_MODE_FIFO_KHR;
-#endif
+	bool mailboxFound = false;
 	for (const auto& mode : availablePresentModes) {
 		if (mode == requestedMode) {
-			//std::cout << "Requested mode successfully found" << std::endl;
+			std::cout << "Requested mode successfully found" << std::endl;
 			presentMode = requestedMode;
 			return mode;
 		}
+		if (mode == VK_PRESENT_MODE_MAILBOX_KHR) mailboxFound = true;
 	}
-
-	//std::cout << "Requested mode "
-		//<< string_VkPresentModeKHR(requestedMode);
+	if (requestedMode == VK_PRESENT_MODE_IMMEDIATE_KHR && mailboxFound) {
+		return VK_PRESENT_MODE_MAILBOX_KHR;
+	}
+	std::cout << "Requested mode "
+		<< string_VkPresentModeKHR(requestedMode);
 	for (const auto& mode : availablePresentModes) {
 		if (mode == presentMode) {
-			//std::cout <<
-			//	std::format(" returning to previous mode {}", 
-			//		string_VkPresentModeKHR(presentMode))
-			//	<< std::endl;
+			std::cout <<
+				std::format(" returning to previous mode {}", 
+					string_VkPresentModeKHR(presentMode))
+				<< std::endl;
 			return mode;
 		}
 	}
-	//std::cout
-	//	<< std::format(" defaulting to VK_PRESENT_MODE_FIFO_KHR")
-	//	<< std::endl;
+	std::cout
+		<< std::format(" defaulting to VK_PRESENT_MODE_FIFO_KHR")
+		<< std::endl;
 	return VK_PRESENT_MODE_FIFO_KHR;
 }
 
