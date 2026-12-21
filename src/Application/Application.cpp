@@ -12,12 +12,13 @@
 #include <iterator>
 #include <string>
 #include <chrono>
+#include <vulkan/vk_enum_string_helper.h>
 
 void Application::run() {
 #ifndef NDEBUG
-	std::cout << "Hello world\n";
+    std::cout << "Hello world\n";
 #endif
-	renderer.initialize(PROGRAM_NAME);
+    renderer.initialize(PROGRAM_NAME);
     setWindowIcon(renderer.getWindow(), "assets/mambo.png");
 
     renderer.setResizeCallback([this](int width, int height) {
@@ -26,17 +27,17 @@ void Application::run() {
 
     renderer.setKeyCallback([this](int key, int scancode, int action, int mods) {
         handleKey(key, scancode, action, mods);
-	});
+    });
 
     renderer.setFocusCallback([this](bool focused) {
         handleFocus(focused);
-	});
+    });
 
     renderer.setMoveCallback([this](int xpos, int ypos) {
         handleMove(xpos, ypos);
-	});
+    });
 
-	mainLoop();
+    mainLoop();
 
     cleanup();
 }
@@ -48,7 +49,7 @@ void Application::setWindowIcon(
     GLFWimage images[1]{};
     int channels;
 
-	//std::cout << "Working directory: " << std::filesystem::current_path() << "\n";
+    //std::cout << "Working directory: " << std::filesystem::current_path() << "\n";
     images[0].pixels
         = stbi_load(
             iconPath,
@@ -85,7 +86,7 @@ void Application::recordFrame(float frameTime) {
         frameTimeSum -= frameTimes[oldestIndex].frameTime;
         sampleCount--;
     }
-	//sampleCount = std::min(sampleCount + 1, SAMPLE_COUNT);
+    //sampleCount = std::min(sampleCount + 1, SAMPLE_COUNT);
     if (sampleCount == SAMPLE_COUNT) {
         frameTimeSum -= frameTimes[sampleIndex].frameTime;
         sampleCount--;
@@ -103,7 +104,7 @@ void Application::recordFrame(float frameTime) {
     };
     frameTimeSum += frameTime;
     samplePrev = sampleIndex;
-	sampleIndex = (sampleIndex + 1) % SAMPLE_COUNT;
+    sampleIndex = (sampleIndex + 1) % SAMPLE_COUNT;
     sampleCount++;
 }
 
@@ -155,20 +156,20 @@ void Application::mainLoop() {
         processMovement(deltaTime);
 
 #ifndef NDEBUG
-		if (renderer.framebufferResized) {
-			//renderer.framebufferResized = false;
-			//renderer.recreateSwapChain();
+        if (renderer.framebufferResized) {
+            //renderer.framebufferResized = false;
+            //renderer.recreateSwapChain();
             std::cout << "WAS RESIZED :3" << std::endl;
-		}
+        }
 #endif
         renderer.drawFrame();
 
         if (elapsedTime > 50.0f) {
-			calculateStats();
+            calculateStats();
             elapsedTime = 0.0f;
         
 
-		constexpr auto FPS_FORMAT_STRING = "{:.2f}";
+        constexpr auto FPS_FORMAT_STRING = "{:.2f}";
         constexpr auto FRAME_TIME_FORMAT_STRING = "{:.4f}";
 #ifdef IN_TITLE_SHOW_FPS
             glfwSetWindowTitle(
@@ -177,108 +178,7 @@ void Application::mainLoop() {
             );
 #endif
         if (renderer.showDebug) {
-            renderer.printLeftAligned(
-                "Scene: NULL",
-                0
-            );
-            renderer.printLeftAligned(
-                "Frame time: " + std::format(
-                    FRAME_TIME_FORMAT_STRING, deltaTime) + " ms",
-                1
-            );
-            renderer.printLeftAligned(
-                "Avg: " + std::format(FPS_FORMAT_STRING, fps) + " fps",
-                2,
-                {0.0f, 0.9f, 0.0f, 1.0f}
-            );
-            renderer.printLeftAligned(
-                "1.%L: " + std::format(FPS_FORMAT_STRING, fps99) + " fps",
-                3
-            );
-            renderer.printLeftAligned(
-                ".1%L: " + std::format(FPS_FORMAT_STRING, fps99p9) + " fps",
-                4
-            );
-
-            renderer.printLeftAligned(
-                "Frametime components:",
-                6
-            );
-            auto& curr = frameTimes[samplePrev];
-            renderer.printLeftAligned(
-                "   Command recording " + std::format(
-						FRAME_TIME_FORMAT_STRING, 
-						curr.commandRecordingTime
-				) + " ms",
-                7
-            );
-            renderer.printLeftAligned(
-                "   Buffer updating   " + std::format(
-						FRAME_TIME_FORMAT_STRING, 
-						curr.bufferUpdateTime
-				) + " ms",
-                8
-            );
-            renderer.printLeftAligned(
-                "     Instance buffer updating   " + std::format(
-						FRAME_TIME_FORMAT_STRING, 
-					    renderer.instanceBufferUpdateTime	
-				) + " ms",
-                9
-            );
-            renderer.printLeftAligned(
-                "   Queue Submitting  " + std::format(
-						FRAME_TIME_FORMAT_STRING, 
-						curr.queueSubmitTime
-				) + " ms",
-                10
-            );
-            renderer.printLeftAligned(
-                "   Presenting        " + std::format(
-						FRAME_TIME_FORMAT_STRING, 
-						curr.presentTime
-				) + " ms",
-                11
-            );
-            renderer.printRightAligned(
-                "Device: " + renderer.ctxt.getDeviceName(),
-                //std::to_string(ren)
-                //"Test: Hello World!",
-                0
-            );
-            renderer.printRightAligned(
-                "GPU Frame time: " + std::format(
-                    FRAME_TIME_FORMAT_STRING, renderer.getGPUFrameTime()) + " ms",
-                1
-            );
-//#define TEST_ALPHABET
-#ifdef TEST_ALPHABET
-            renderer.printRightAligned(
-                "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
-                3
-            );
-            renderer.printRightAligned(
-				"abcdefghijklmnopqrstuvwxyz",
-                4
-            );
-            renderer.printRightAligned(
-				"0123456789",
-                5
-            );
-            renderer.printRightAligned(
-				"!@#$%^&*()",
-                6
-            );
-            renderer.printRightAligned(
-				",./<>?;':",
-                7
-            );
-            renderer.printRightAligned(
-				"[]\\{}|-=_+`~",
-                8
-            );
-#endif
-            renderer.flush();
+            printDebugInfo(deltaTime);
         }
         else if (debugWasVisible) {
             renderer.clearDebugText();
@@ -291,10 +191,63 @@ void Application::mainLoop() {
     }
 }
 
+void Application::printDebugInfo(float deltaTime) {
+    constexpr auto FPS_FORMAT_STRING = "{:.2f}";
+    constexpr auto FRAME_TIME_FORMAT_STRING = "{:.4f}";
+
+    renderer.printLeftAligned("Scene: NULL", 0);
+    renderer.printLeftAligned(
+        "Frame time: " + std::format(
+            FRAME_TIME_FORMAT_STRING, deltaTime) + " ms", 1);
+    renderer.printLeftAligned(
+        "Avg: " + std::format(FPS_FORMAT_STRING, fps) + " fps", 2,
+        {0.0f, 0.9f, 0.0f, 1.0f});
+    renderer.printLeftAligned(
+        "1.%L: " + std::format(FPS_FORMAT_STRING, fps99) + " fps", 3);
+    renderer.printLeftAligned(
+        ".1%L: " + std::format(FPS_FORMAT_STRING, fps99p9) + " fps", 4);
+
+    renderer.printLeftAligned("Frametime components:", 6);
+    auto& curr = frameTimes[samplePrev];
+    renderer.printLeftAligned(
+        "   Command recording " + std::format(
+            FRAME_TIME_FORMAT_STRING, curr.commandRecordingTime) + " ms", 7);
+    renderer.printLeftAligned(
+        "   Buffer updating   " + std::format(
+            FRAME_TIME_FORMAT_STRING, curr.bufferUpdateTime) + " ms", 8);
+    renderer.printLeftAligned(
+        "     Instance buffer updating   " + std::format(
+            FRAME_TIME_FORMAT_STRING, renderer.instanceBufferUpdateTime) +
+            " ms", 9);
+    renderer.printLeftAligned(
+        "   Queue Submitting  " + std::format(
+            FRAME_TIME_FORMAT_STRING, curr.queueSubmitTime) + " ms", 10);
+    renderer.printLeftAligned(
+        "   Presenting        " + std::format(
+            FRAME_TIME_FORMAT_STRING, curr.presentTime) + " ms", 11);
+
+    renderer.printRightAligned(
+        "Device: " + renderer.ctxt.getDeviceName(), 0);
+    renderer.printRightAligned(
+        "GPU Frame time: " + std::format(
+            FRAME_TIME_FORMAT_STRING, renderer.getGPUFrameTime()) + " ms", 1);
+    renderer.printRightAligned(
+        std::format("VSync: {}", renderer.VSyncOn), 2);
+#ifdef TEST_ALPHABET
+    renderer.printRightAligned("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 3);
+    renderer.printRightAligned("abcdefghijklmnopqrstuvwxyz", 4);
+    renderer.printRightAligned("0123456789", 5);
+    renderer.printRightAligned("!@#$%^&*()", 6);
+    renderer.printRightAligned(",./<>?;':", 7);
+    renderer.printRightAligned("[]\\{}|-=_+`~", 8);
+#endif
+    renderer.flush();
+}
+
 void Application::handleKey(
-    int key, 
-    int scancode, 
-    int action, 
+    int key,
+    int scancode,
+    int action,
     int mods) {
     if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
         //std::cout << "Window should close" << std::endl;
@@ -303,6 +256,10 @@ void Application::handleKey(
     if (key == GLFW_KEY_F5 && action == GLFW_PRESS) {
         renderer.showDebug = !renderer.showDebug;
         //std::cout << "showDebug = " << renderer.showDebug << std::endl;
+    }
+    // Switch on/off vsync mode
+    if (key == GLFW_KEY_1 && action == GLFW_PRESS) {
+        toggleVSync();
     }
 
     if (key >= 0 && key <= GLFW_KEY_LAST) {
@@ -313,6 +270,20 @@ void Application::handleKey(
             keys[key] = false;
         }
     }
+}
+
+void Application::toggleVSync() {
+    std::cout << "Hello :3" << std::endl;
+    renderer.VSyncOn = !renderer.VSyncOn;
+    renderer.ctxt.setPresentMode(
+        renderer.VSyncOn
+            ? VK_PRESENT_MODE_FIFO_KHR
+            : VK_PRESENT_MODE_IMMEDIATE_KHR
+    );
+#ifndef NDEBUG
+    std::cout << string_VkPresentModeKHR(renderer.ctxt.getPresentMode()) << std::endl;
+#endif
+    renderer.recreateSwapChain();
 }
 
 void Application::resetKeys() {

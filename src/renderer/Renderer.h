@@ -36,169 +36,170 @@
 /// Exposes buffer and record command buffer frametime
 class Renderer {
 public:
-	using KeyCallback = std::function<void(
-		int key,
-		int scancode,
-		int action,
-		int mods
-	)>;
-	using FocusCallback = std::function<void(
-		bool focused
-	)>;
-	using ResizeCallback = std::function<void(
-		int width, 
-		int height
-	)>;
-	using MoveCallback = std::function<void(
-		int xpos, int ypos
-	)>;
+    using KeyCallback = std::function<void(
+        int key,
+        int scancode,
+        int action,
+        int mods
+    )>;
+    using FocusCallback = std::function<void(
+        bool focused
+    )>;
+    using ResizeCallback = std::function<void(
+        int width, 
+        int height
+    )>;
+    using MoveCallback = std::function<void(
+        int xpos, int ypos
+    )>;
 
-	VkContext ctxt;
-	Camera camera;
-	bool showDebug = false;
+    VkContext ctxt;
+    Camera camera;
+    bool showDebug = false;
+    bool VSyncOn = true;
 
-	float bufferUpdateTime = 0.0f;
-	float instanceBufferUpdateTime = 0.0f;
-	float commandRecordingTime = 0.0f;
-	float queueSubmitTime = 0.0f;
-	float presentTime = 0.0f;
+    float bufferUpdateTime = 0.0f;
+    float instanceBufferUpdateTime = 0.0f;
+    float commandRecordingTime = 0.0f;
+    float queueSubmitTime = 0.0f;
+    float presentTime = 0.0f;
 
-	/// @briefInitializes any necesarry
-	/// sub-renderers
-	Renderer();
+    /// @briefInitializes any necesarry
+    /// sub-renderers
+    Renderer();
 
-	bool framebufferResized = false;
+    bool framebufferResized = false;
 
-	/// @brief Initializes renderer.
-	/// @param progName Name of window
-	void initialize(
-		const char progName[]
-	);
+    /// @brief Initializes renderer.
+    /// @param progName Name of window
+    void initialize(
+        const char progName[]
+    );
 
-	/// @brief Performs cleanup operations.
-	void cleanup();
-	
-	/// @brief Tells renderer to draw a frame.
-	/// @param clearColor Background color
-	void drawFrame(
-		glm::vec4 clearColor = DEFAULT_CLEAR_COLOR
-	);
+    /// @brief Performs cleanup operations.
+    void cleanup();
+    
+    /// @brief Tells renderer to draw a frame.
+    /// @param clearColor Background color
+    void drawFrame(
+        glm::vec4 clearColor = DEFAULT_CLEAR_COLOR
+    );
 
 #define DEFAULT_COLOR {0.0f, 0.0f, 0.0f, 1.0f}
-	void printAbsolute(
-		std::string text,
-		glm::vec3 pos,
-		glm::vec4 color = DEFAULT_COLOR
-	);
+    void printAbsolute(
+        std::string text,
+        glm::vec3 pos,
+        glm::vec4 color = DEFAULT_COLOR
+    );
 
-	void printLeftAligned(
-		std::string text,
-		int row,
-		glm::vec4 color = DEFAULT_COLOR
-	);
+    void printLeftAligned(
+        std::string text,
+        int row,
+        glm::vec4 color = DEFAULT_COLOR
+    );
 
-	void printRightAligned(
-		std::string text,
-		int row,
-		glm::vec4 color = DEFAULT_COLOR
-	);
+    void printRightAligned(
+        std::string text,
+        int row,
+        glm::vec4 color = DEFAULT_COLOR
+    );
 
-	void flush();
+    void flush();
 
-	void resize(VkExtent2D extent) {
-		updateScreenSpaceUniformBuffers();
-		debugOverlay.resize(extent);
-	}
+    void resize(VkExtent2D extent) {
+        updateScreenSpaceUniformBuffers();
+        debugOverlay.resize(extent);
+    }
 
-	void clearDebugText();
+    void clearDebugText();
 
-	void recreateSwapChain();
+    void recreateSwapChain();
 
-	GLFWwindow* getWindow() const;
+    GLFWwindow* getWindow() const;
 
-	double getGPUFrameTime() const;
+    double getGPUFrameTime() const;
 
-	void setResizeCallback(ResizeCallback callback);
+    void setResizeCallback(ResizeCallback callback);
 
-	void setKeyCallback(KeyCallback callback);
+    void setKeyCallback(KeyCallback callback);
 
-	void setFocusCallback(FocusCallback callback);
+    void setFocusCallback(FocusCallback callback);
 
-	void setMoveCallback(MoveCallback callback);
+    void setMoveCallback(MoveCallback callback);
 
-	bool shouldClose() const;
+    bool shouldClose() const;
 
-	void setShouldClose() const;
+    void setShouldClose() const;
 
-	void pollEvents() const;
+    void pollEvents() const;
 private:
-	const int WIDTH = 1280;
-	const int HEIGHT = 720;
+    const int WIDTH = 1280;
+    const int HEIGHT = 720;
 
-	KeyCallback onKeyCallback;
-	FocusCallback onFocusCallback;
-	ResizeCallback onResizeCallback;
-	MoveCallback onMoveCallback;
+    KeyCallback onKeyCallback;
+    FocusCallback onFocusCallback;
+    ResizeCallback onResizeCallback;
+    MoveCallback onMoveCallback;
 
-	static constexpr size_t MAX_FRAMES_IN_FLIGHT =
-		VkContext::MAX_FRAMES_IN_FLIGHT;
-	
-	size_t currentFrame = 0;
+    static constexpr size_t MAX_FRAMES_IN_FLIGHT =
+        VkContext::MAX_FRAMES_IN_FLIGHT;
+    
+    size_t currentFrame = 0;
 
-	std::vector<VkFence> imagesInFlight;
+    std::vector<VkFence> imagesInFlight;
 
-	RenderPassManager renderPassManager;
+    RenderPassManager renderPassManager;
 
-	TriangleRenderer triangleRenderer;
-	SpriteRenderer spriteRenderer;
-	DebugOverlay debugOverlay;
+    TriangleRenderer triangleRenderer;
+    SpriteRenderer spriteRenderer;
+    DebugOverlay debugOverlay;
 
-	std::vector<VkFramebuffer> swapChainFramebuffers;
-
-
-	std::array<
-		std::unique_ptr<Buffer>, 
-		MAX_FRAMES_IN_FLIGHT
-	> uniformBuffers;
-	std::array<
-		std::unique_ptr<Buffer>,
-		VkContext::MAX_FRAMES_IN_FLIGHT
-	> screenSpaceUniformBuffers;
-
-	double gpuFrameTime;
-
-	void createFramebuffers();
-	void cleanupFramebuffers();
-
-	void recordCommandBuffer(
-		VkCommandBuffer commandBuffer,
-		uint32_t imageIndex,
-		glm::vec4 clearColor,
-		FrameData& frame
-	);
-
-	static void framebufferResizeCallback(
-		GLFWwindow*,
-		int width,
-		int height
-	);
+    std::vector<VkFramebuffer> swapChainFramebuffers;
 
 
-	void createUniformBuffers();
-	void updateUniformBuffer(uint32_t currentFrame);
-	void updateScreenSpaceUniformBuffers();
-	void cleanupUniformBuffers();
+    std::array<
+        std::unique_ptr<Buffer>, 
+        MAX_FRAMES_IN_FLIGHT
+    > uniformBuffers;
+    std::array<
+        std::unique_ptr<Buffer>,
+        VkContext::MAX_FRAMES_IN_FLIGHT
+    > screenSpaceUniformBuffers;
 
-	void initWindow(const char[]);
-	void cleanupWindow();
-	struct WindowCleanup {
-		void operator()(GLFWwindow* window) const {
-			if (window) {
-				glfwDestroyWindow(window);
-			}
-		}
-	};
-	std::unique_ptr<GLFWwindow, WindowCleanup> window{ nullptr };
+    double gpuFrameTime;
+
+    void createFramebuffers();
+    void cleanupFramebuffers();
+
+    void recordCommandBuffer(
+        VkCommandBuffer commandBuffer,
+        uint32_t imageIndex,
+        glm::vec4 clearColor,
+        FrameData& frame
+    );
+
+    static void framebufferResizeCallback(
+        GLFWwindow*,
+        int width,
+        int height
+    );
+
+
+    void createUniformBuffers();
+    void updateUniformBuffer(uint32_t currentFrame);
+    void updateScreenSpaceUniformBuffers();
+    void cleanupUniformBuffers();
+
+    void initWindow(const char[]);
+    void cleanupWindow();
+    struct WindowCleanup {
+        void operator()(GLFWwindow* window) const {
+            if (window) {
+                glfwDestroyWindow(window);
+            }
+        }
+    };
+    std::unique_ptr<GLFWwindow, WindowCleanup> window{ nullptr };
 
 
 };

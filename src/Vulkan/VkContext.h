@@ -22,6 +22,8 @@ public:
 	static constexpr size_t MAX_FRAMES_IN_FLIGHT = 3;
 	std::vector<FrameData> frameData;
 
+	VkContext();
+
 	/// @brief Initialize context.
 	///
 	/// Initializes all vulkan context variables
@@ -36,7 +38,8 @@ public:
 	void cleanupSwapChain();
 	void recreateSwapChain();
 
-#pragma region getters
+
+#pragma region getters&setters
 	VkDevice getDevice() const;
 	VkPhysicalDevice getPhysicalDevice() const;
 
@@ -58,7 +61,10 @@ public:
 	VkPhysicalDeviceProperties getProperties() const;
 
 	const std::string getDeviceName() const;
-#pragma endregion getters
+
+	void setPresentMode(VkPresentModeKHR mode);
+	const VkPresentModeKHR getPresentMode() const;
+#pragma endregion getters&setters
 
 	/// @brief Finds a Vulkan memory type 
 	/// supported by the given memory 
@@ -127,6 +133,9 @@ private:
 	};
 
 	std::string deviceName;
+
+	VkPresentModeKHR requestedMode;
+	VkPresentModeKHR presentMode;
 
 #pragma region initializers
 	void createInstance();
