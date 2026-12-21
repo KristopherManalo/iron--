@@ -6,7 +6,7 @@
       "type": "codelldb",
       "request": "launch",
       "preLaunchTask": "make debug",
-      "console": "integratedTerminal",
+      "console": "internalConsole",
       "linux": {
         "cwd": "${workspaceFolder}/out/build/linux-debug",
         "program": "${workspaceFolder}/out/build/linux-debug/iron--"
@@ -23,7 +23,7 @@
       "type": "codelldb",
       "request": "launch",
       "preLaunchTask": "make release",
-      "console": "integratedTerminal",
+      "console": "internalConsole",
       "linux": {
         "cwd": "${workspaceFolder}/out/build/linux-release",
         "program": "${workspaceFolder}/out/build/linux-release/iron--"
