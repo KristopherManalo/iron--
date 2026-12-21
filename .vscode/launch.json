@@ -1,0 +1,40 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug Target",
+      "type": "codelldb",
+      "request": "launch",
+      "preLaunchTask": "make debug",
+      "console": "integratedTerminal",
+      "linux": {
+        "cwd": "${workspaceFolder}/out/build/linux-debug",
+        "program": "${workspaceFolder}/out/build/linux-debug/iron--"
+      },
+      "windows": {
+        "cwd": "${workspaceFolder}/out/build/win-x64-debug",
+        "program": "${workspaceFolder}/out/build/win-x64-debug/iron--.exe"
+      },
+      "stopOnEntry": false,
+      "args": []
+    },
+    {
+      "name": "Release Target",
+      "type": "codelldb",
+      "request": "launch",
+      "preLaunchTask": "make release",
+      "console": "integratedTerminal",
+      "linux": {
+        "cwd": "${workspaceFolder}/out/build/linux-release",
+        "program": "${workspaceFolder}/out/build/linux-release/iron--"
+      },
+      "windows": {
+        "cwd": "${workspaceFolder}/out/build/win-x64-release",
+        "program": "${workspaceFolder}/out/build/win-x64-release/iron--.exe"
+      },
+      "stopOnEntry": false,
+      "args": []
+    }
+  ]
+}
+
