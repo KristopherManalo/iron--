@@ -273,7 +273,9 @@ void Application::handleKey(
 }
 
 void Application::toggleVSync() {
+#ifndef NDEBUG
     std::cout << "Hello :3" << std::endl;
+#endif
     renderer.VSyncOn = !renderer.VSyncOn;
     renderer.ctxt.setPresentMode(
         renderer.VSyncOn
