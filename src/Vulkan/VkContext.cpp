@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cstring>
 #include <limits>
-#include <Vulkan/vk_enum_string_helper.h>
+#include <vulkan/vk_enum_string_helper.h>
 
 #include "config.h"
 
