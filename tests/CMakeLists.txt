@@ -21,7 +21,7 @@ target_link_libraries(TypesTests PRIVATE
 
 # Ensure shaders are compiled before running/building tests
 add_dependencies(RendererTests
-	Shaders
+    Shaders
     CopyAssets
 )
 
@@ -33,7 +33,7 @@ add_dependencies(TypesTests
 include(GoogleTest)
 
 gtest_discover_tests(RendererTests PROPERTIES
-	WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+    WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
 )
 
 gtest_discover_tests(TypesTests PROPERTIES

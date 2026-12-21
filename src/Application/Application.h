@@ -53,11 +53,15 @@ private:
 
 	void mainLoop();
 
+	void printDebugInfo(float deltaTime);
+
 	void handleKey(
 		int key,
 		int scancode,
 		int action,
 		int mods);
+
+	void toggleVSync();
 
 	void resetKeys();
 

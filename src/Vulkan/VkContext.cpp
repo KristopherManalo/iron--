@@ -5,11 +5,17 @@
 #include <algorithm>
 #include <cstring>
 #include <limits>
+#include <vulkan/vk_enum_string_helper.h>
 
 #include "config.h"
 
 constexpr auto PROGRAM_NAME = "Iron--";
 constexpr auto ENGINE_NAME = "Iron--";
+
+VkContext::VkContext() {
+	presentMode = VK_PRESENT_MODE_FIFO_KHR;
+	requestedMode = VK_PRESENT_MODE_FIFO_KHR;
+}
 
 void VkContext::initialize(GLFWwindow* window) {
 	this->window = window;
@@ -81,8 +87,6 @@ void VkContext::recreateSwapChain() {
 	createSwapChain();
 	createImageViews();
 	createRenderFinishedSemaphores();
-	
-	
 }
 
 VkDevice VkContext::getDevice() const {
@@ -137,6 +141,18 @@ VkSemaphore VkContext::getRenderFinishedSemaphore(
 
 const std::string VkContext::getDeviceName() const {
 	return this->deviceName;
+}
+
+void VkContext::setPresentMode(VkPresentModeKHR mode) {
+	if (mode == presentMode) {
+		std::cout << "Hello" << std::endl;
+		return;
+	}
+	requestedMode = mode;
+}
+
+const VkPresentModeKHR VkContext::getPresentMode() const {
+	return presentMode;
 }
 
 VkPhysicalDeviceProperties VkContext::getProperties() const {
@@ -359,12 +375,22 @@ void VkContext::createSwapChain() {
 	createInfo.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
 	createInfo.presentMode = presentMode;
 	createInfo.clipped = VK_TRUE;
-	createInfo.oldSwapchain = VK_NULL_HANDLE;
+	//createInfo.oldSwapchain = VK_NULL_HANDLE;
+	VkSwapchainKHR oldSwapChain = swapChain;
+	createInfo.oldSwapchain = oldSwapChain;
 
-	if (vkCreateSwapchainKHR(device, &createInfo, nullptr, &swapChain)
-		!= VK_SUCCESS) {
+	VkSwapchainKHR newSwapChain = VK_NULL_HANDLE;
+
+	if (vkCreateSwapchainKHR(
+		device, 
+		&createInfo, 
+		nullptr, 
+		&newSwapChain
+	) != VK_SUCCESS) {
 		throw std::runtime_error("Error: Failed to create swapchain");
 	}
+
+	swapChain = newSwapChain;
 
 	vkGetSwapchainImagesKHR(device, swapChain, &imageCount, nullptr);
 	swapChainImages.resize(imageCount);
@@ -555,21 +581,32 @@ VkSurfaceFormatKHR VkContext::chooseSwapSurfaceFormat(
 VkPresentModeKHR VkContext::chooseSwapPresentMode(
 	const std::vector<VkPresentModeKHR>& availablePresentModes
 ) {
-#ifdef PRESENT_MODE_UNCAPPED
+#ifndef PRESENT_MODE_UNCAPPED
+	std::cout << "MODE FIFO Hard coded" << std::endl;
+	return VK_PRESENT_MODE_FIFO_KHR;
+#endif
 	for (const auto& mode : availablePresentModes) {
-		if (mode == VK_PRESENT_MODE_IMMEDIATE_KHR) {
-			printf("Present mode: IMMEDIATE\n");
+		if (mode == requestedMode) {
+			//std::cout << "Requested mode successfully found" << std::endl;
+			presentMode = requestedMode;
 			return mode;
 		}
-}
-#endif
-	for (const auto& availablePresentMode
-		: availablePresentModes) {
-		if (availablePresentMode
-			== VK_PRESENT_MODE_MAILBOX_KHR) {
-			return availablePresentMode;
+	}
+
+	//std::cout << "Requested mode "
+		//<< string_VkPresentModeKHR(requestedMode);
+	for (const auto& mode : availablePresentModes) {
+		if (mode == presentMode) {
+			//std::cout <<
+			//	std::format(" returning to previous mode {}", 
+			//		string_VkPresentModeKHR(presentMode))
+			//	<< std::endl;
+			return mode;
 		}
 	}
+	//std::cout
+	//	<< std::format(" defaulting to VK_PRESENT_MODE_FIFO_KHR")
+	//	<< std::endl;
 	return VK_PRESENT_MODE_FIFO_KHR;
 }
 
