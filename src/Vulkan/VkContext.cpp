@@ -607,9 +607,9 @@ VkPresentModeKHR VkContext::chooseSwapPresentMode(
 	for (const auto& mode : availablePresentModes) {
 		if (mode == presentMode) {
 			if (enableValidationLayers) {
-				std::cout <<
-					std::format("not found returning to previous mode {}", 
-					string_VkPresentModeKHR(presentMode))
+				std::cout 
+					<< "not found returning to previous mode"
+					<< string_VkPresentModeKHR(presentMode)
 				<< std::endl;
 			}
 			return mode;
@@ -618,7 +618,7 @@ VkPresentModeKHR VkContext::chooseSwapPresentMode(
 
 	if (enableValidationLayers) {
 		std::cout
-			<< std::format(" defaulting to VK_PRESENT_MODE_FIFO_KHR")
+			<< " defaulting to VK_PRESENT_MODE_FIFO_KHR"
 		<< std::endl;
 	}
 	return VK_PRESENT_MODE_FIFO_KHR;
