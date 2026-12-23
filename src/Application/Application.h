@@ -73,4 +73,5 @@ private:
 
 	void handleMove(int xpos, int ypos);
 
+	void printHelp();
 };

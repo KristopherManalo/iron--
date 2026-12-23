@@ -42,6 +42,11 @@ void Application::run() {
     cleanup();
 }
 
+void Application::cleanup() {
+    renderer.cleanup();
+}
+
+
 void Application::setWindowIcon(
     GLFWwindow* window,
     const char* iconPath
@@ -136,7 +141,7 @@ void Application::calculateStats() {
 
 void Application::mainLoop() {
     using Clock = std::chrono::steady_clock;
-    std::cout << "Press spacebar to quit\n" << std::endl;
+    printHelp();
 
     bool debugWasVisible = false;
     auto previousFrame = Clock::now();
@@ -195,17 +200,36 @@ void Application::printDebugInfo(float deltaTime) {
     constexpr auto FPS_FORMAT_STRING = "{:.2f}";
     constexpr auto FRAME_TIME_FORMAT_STRING = "{:.4f}";
 
-    renderer.printLeftAligned("Scene: NULL", 0);
+    uint32_t version = APP_VERSION;
+    renderer.printLeftAligned(
+        //"Scene: NULL", 
+        std::format("iron-- renderer v{}.{}.{} | Scene: {}",
+            VK_API_VERSION_MAJOR(version),
+            VK_API_VERSION_MINOR(version),
+            VK_API_VERSION_PATCH(version),
+            nullptr
+        ),
+        0
+    );
+
     renderer.printLeftAligned(
         "Frame time: " + std::format(
-            FRAME_TIME_FORMAT_STRING, deltaTime) + " ms", 1);
+            FRAME_TIME_FORMAT_STRING, deltaTime) + " ms", 
+        1
+    );
     renderer.printLeftAligned(
-        "Avg: " + std::format(FPS_FORMAT_STRING, fps) + " fps", 2,
-        {0.0f, 0.9f, 0.0f, 1.0f});
+        "Avg: " + std::format(FPS_FORMAT_STRING, fps) + " fps", 
+        2,
+        {0.0f, 0.9f, 0.0f, 1.0f}
+    );
     renderer.printLeftAligned(
-        "1.%L: " + std::format(FPS_FORMAT_STRING, fps99) + " fps", 3);
+        "1.%L: " + std::format(FPS_FORMAT_STRING, fps99) + " fps", 
+        3
+    );
     renderer.printLeftAligned(
-        ".1%L: " + std::format(FPS_FORMAT_STRING, fps99p9) + " fps", 4);
+        ".1%L: " + std::format(FPS_FORMAT_STRING, fps99p9) + " fps", 
+        4
+    );
 
     renderer.printLeftAligned("Frametime components:", 6);
     auto& curr = frameTimes[samplePrev];
@@ -249,17 +273,32 @@ void Application::handleKey(
     int scancode,
     int action,
     int mods) {
-    if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
-        //std::cout << "Window should close" << std::endl;
+    if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {
         renderer.setShouldClose();
     }
     if (key == GLFW_KEY_F5 && action == GLFW_PRESS) {
         renderer.showDebug = !renderer.showDebug;
-        //std::cout << "showDebug = " << renderer.showDebug << std::endl;
     }
     // Switch on/off vsync mode
     if (key == GLFW_KEY_1 && action == GLFW_PRESS) {
         toggleVSync();
+    }
+    if (key == GLFW_KEY_8 && action == GLFW_PRESS) {
+        renderer.setMode(WindowMode::windowed);
+    }
+    if (key == GLFW_KEY_9 && action == GLFW_PRESS) {
+        renderer.setMode(WindowMode::borderless);
+    }
+    if (key == GLFW_KEY_0 && action == GLFW_PRESS) {
+#ifdef FULLSCREEN_DISABLE
+        renderer.setMode(WindowMode::fullscreen);
+#else
+        std::cout << "Fullscreen disabled" << std::endl;
+#endif
+
+    }
+    if (key == GLFW_KEY_H && action == GLFW_PRESS) {
+        printHelp();
     }
 
     if (key >= 0 && key <= GLFW_KEY_LAST) {
@@ -273,7 +312,9 @@ void Application::handleKey(
 }
 
 void Application::toggleVSync() {
+#ifndef NDEBUG
     std::cout << "Hello :3" << std::endl;
+#endif
     renderer.VSyncOn = !renderer.VSyncOn;
     renderer.ctxt.setPresentMode(
         renderer.VSyncOn
@@ -317,6 +358,16 @@ void Application::handleMove(int xpos, int ypos) {
     resetKeys();
 }
 
-void Application::cleanup() {
-    renderer.cleanup();
+void Application::printHelp() {
+    std::cout << "Press escape to quit" << std::endl;
+
+    std::cout << "Press 8 to switch windowed" << std::endl;
+    std::cout << "Press 9 to switch borderless" << std::endl;
+    std::cout << "Press 0 to switch fullscreen" << std::endl;
+    std::cout << "Press 1 to toggle VSync" << std::endl;
+
+    std::cout << "Press f5 to show stats" << std::endl;
+    std::cout << "Press h to print help" << std::endl;
+
+    std::cout << std::endl;
 }

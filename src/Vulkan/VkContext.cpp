@@ -145,7 +145,9 @@ const std::string VkContext::getDeviceName() const {
 
 void VkContext::setPresentMode(VkPresentModeKHR mode) {
 	if (mode == presentMode) {
-		std::cout << "Hello" << std::endl;
+#ifndef NDEBUG
+		std::cout << "requested mode already present" << std::endl;
+#endif
 		return;
 	}
 	requestedMode = mode;
@@ -190,7 +192,8 @@ void VkContext::createInstance() {
 	constexpr VkApplicationInfo appInfo{
 		.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
 		.pApplicationName = PROGRAM_NAME,
-		.applicationVersion = VK_MAKE_VERSION(1, 0, 0),
+		//.applicationVersion = VK_MAKE_VERSION(1, 0, 0),
+		.applicationVersion = APP_VERSION,
 		.pEngineName = ENGINE_NAME,
 		.engineVersion = VK_MAKE_VERSION(1, 0, 0),
 		.apiVersion = VK_API_VERSION_1_1
@@ -581,32 +584,43 @@ VkSurfaceFormatKHR VkContext::chooseSwapSurfaceFormat(
 VkPresentModeKHR VkContext::chooseSwapPresentMode(
 	const std::vector<VkPresentModeKHR>& availablePresentModes
 ) {
-#ifndef PRESENT_MODE_UNCAPPED
-	std::cout << "MODE FIFO Hard coded" << std::endl;
-	return VK_PRESENT_MODE_FIFO_KHR;
-#endif
+	bool mailboxFound = false;
 	for (const auto& mode : availablePresentModes) {
 		if (mode == requestedMode) {
-			//std::cout << "Requested mode successfully found" << std::endl;
+			if (enableValidationLayers) {
+				std::cout << "Requested mode successfully found" << std::endl;
+			}
 			presentMode = requestedMode;
+			return mode;
+		}
+		if (mode == VK_PRESENT_MODE_MAILBOX_KHR) mailboxFound = true;
+	}
+	// Immediate mode bypass for linux systems that disable tearing
+	if (requestedMode == VK_PRESENT_MODE_IMMEDIATE_KHR && mailboxFound) {
+		presentMode = VK_PRESENT_MODE_MAILBOX_KHR;
+		return VK_PRESENT_MODE_MAILBOX_KHR;
+	}
+	if (enableValidationLayers) {
+		std::cout << "Requested mode "
+			<< string_VkPresentModeKHR(requestedMode);
+	}
+	for (const auto& mode : availablePresentModes) {
+		if (mode == presentMode) {
+			if (enableValidationLayers) {
+				std::cout 
+					<< "not found returning to previous mode"
+					<< string_VkPresentModeKHR(presentMode)
+				<< std::endl;
+			}
 			return mode;
 		}
 	}
 
-	//std::cout << "Requested mode "
-		//<< string_VkPresentModeKHR(requestedMode);
-	for (const auto& mode : availablePresentModes) {
-		if (mode == presentMode) {
-			//std::cout <<
-			//	std::format(" returning to previous mode {}", 
-			//		string_VkPresentModeKHR(presentMode))
-			//	<< std::endl;
-			return mode;
-		}
+	if (enableValidationLayers) {
+		std::cout
+			<< " defaulting to VK_PRESENT_MODE_FIFO_KHR"
+		<< std::endl;
 	}
-	//std::cout
-	//	<< std::format(" defaulting to VK_PRESENT_MODE_FIFO_KHR")
-	//	<< std::endl;
 	return VK_PRESENT_MODE_FIFO_KHR;
 }
 
