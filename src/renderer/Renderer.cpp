@@ -26,6 +26,7 @@ Renderer::Renderer() :
 	triangleRenderer(ctxt, renderPassManager),
 	spriteRenderer(ctxt, renderPassManager),
 	debugOverlay(ctxt, spriteRenderer) {
+	mode = WindowMode::windowed;
 }
 
 void Renderer::initialize(
@@ -248,6 +249,38 @@ void Renderer::pollEvents() const {
 	glfwPollEvents();
 }
 
+void Renderer::setMode(WindowMode newMode) {
+	if (mode == newMode) {
+#ifndef NDEBUG
+		std::cout << "already " << mode << std::endl;
+		//std::cout << std::format("already {}", mode) << std::endl;
+#endif // !NDEBUG
+		return;
+	}
+
+	if (mode == WindowMode::windowed) {
+		glfwGetWindowPos(window.get(), &prevX, &prevY);
+		glfwGetWindowSize(window.get(), &prevWidth, &prevHeight);
+	}
+
+	GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+	const GLFWvidmode* vidMode = glfwGetVideoMode(monitor);
+
+	switch (newMode) {
+	case WindowMode::windowed:
+		glfwSetWindowAttrib(window.get(), GLFW_DECORATED, GLFW_TRUE);
+		glfwSetWindowMonitor(window.get(), nullptr, prevX, prevY, prevWidth, prevHeight, GLFW_DONT_CARE);
+		break;
+	case WindowMode::borderless:
+        glfwSetWindowMonitor(window.get(), monitor, 0, 0, vidMode->width, vidMode->height, vidMode->refreshRate);
+		break;
+	case WindowMode::fullscreen:
+		glfwSetWindowMonitor(window.get(), monitor, 0, 0, desiredW, desiredH, desiredHz);
+		break;
+	}
+	mode = newMode;
+	std::cout << "switched to " << mode << std::endl;
+}
 
 void Renderer::createFramebuffers() {
 	const auto& imageViews = ctxt.getSwapChainImageViews();

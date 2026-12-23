@@ -192,7 +192,8 @@ void VkContext::createInstance() {
 	constexpr VkApplicationInfo appInfo{
 		.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
 		.pApplicationName = PROGRAM_NAME,
-		.applicationVersion = VK_MAKE_VERSION(1, 0, 0),
+		//.applicationVersion = VK_MAKE_VERSION(1, 0, 0),
+		.applicationVersion = APP_VERSION,
 		.pEngineName = ENGINE_NAME,
 		.engineVersion = VK_MAKE_VERSION(1, 0, 0),
 		.apiVersion = VK_API_VERSION_1_1

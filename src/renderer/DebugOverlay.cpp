@@ -81,7 +81,9 @@ void DebugOverlay::recreateRows() {
 }
 
 void DebugOverlay::resize(VkExtent2D newExtent) {
+#ifndef NDEBUG
 	std::cout << std::format("newExtent: {}, {}\n", newExtent.width, newExtent.height);
+#endif // !NDEBUG
 	extent = newExtent;
 	recreateRows();
 }

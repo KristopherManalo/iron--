@@ -30,6 +30,25 @@
 #include <vulkan/vulkan_core.h>
 #pragma endregion
 
+enum WindowMode {
+    windowed,
+    fullscreen,
+    borderless
+};
+constexpr std::string_view to_string(WindowMode mode) noexcept {
+    switch (mode) {
+    case WindowMode::windowed:
+        return "windowed";
+    case WindowMode::fullscreen:
+        return "fullscreen";
+    case WindowMode::borderless:
+        return "borderless";
+    }
+    return "unknown";
+}
+inline std::ostream& operator<<(std::ostream& os, WindowMode mode) {
+    return os << to_string(mode);
+}
 
 /// @brief Renderer class that polls
 /// sub-renderers to fill a commandbuffer
@@ -132,9 +151,20 @@ public:
     void setShouldClose() const;
 
     void pollEvents() const;
+
+    void setMode(WindowMode newMode);
 private:
-    const int WIDTH = 1280;
-    const int HEIGHT = 720;
+    static constexpr int WIDTH = 1280;
+    static constexpr int HEIGHT = 720;
+
+    int prevX = 0;
+    int prevY = 0;
+    int prevWidth = WIDTH;
+    int prevHeight = HEIGHT;
+    int desiredW = 1920;
+    int desiredH = 1080;
+    int desiredHz = 60;
+    WindowMode mode;
 
     KeyCallback onKeyCallback;
     FocusCallback onFocusCallback;
