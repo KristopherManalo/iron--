@@ -8,10 +8,9 @@ else
 	IGNORE_ERR := || true
 endif
 
-.PHONY: all debug release clean
+.PHONY: all debug release test clean
 
-all:
-	release
+all: release
 
 release:
 	cmake --preset $(RELEASE_PRESET)
@@ -20,6 +19,11 @@ release:
 debug:
 	cmake --preset $(DEBUG_PRESET)
 	cmake --build --preset $(DEBUG_PRESET)
+
+test:
+	cmake --preset $(DEBUG_PRESET)
+	cmake --build --preset $(DEBUG_PRESET)
+	ctest --test-dir out/build/$(DEBUG_PRESET)
 
 clean:
 	cmake --build --preset $(DEBUG_PRESET) --target clean $(IGNORE_ERR)
