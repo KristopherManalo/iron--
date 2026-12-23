@@ -153,6 +153,8 @@ public:
     void pollEvents() const;
 
     void setMode(WindowMode newMode);
+
+    WindowMode getMode() const;
 private:
     static constexpr int WIDTH = 1280;
     static constexpr int HEIGHT = 720;
