@@ -235,35 +235,47 @@ void Application::printDebugInfo(float deltaTime) {
     auto& curr = frameTimes[samplePrev];
     renderer.printLeftAligned(
         "   Command recording " + std::format(
-            FRAME_TIME_FORMAT_STRING, curr.commandRecordingTime) + " ms", 7);
+            FRAME_TIME_FORMAT_STRING, curr.commandRecordingTime) + " ms", 7
+    );
     renderer.printLeftAligned(
         "   Buffer updating   " + std::format(
-            FRAME_TIME_FORMAT_STRING, curr.bufferUpdateTime) + " ms", 8);
+            FRAME_TIME_FORMAT_STRING, curr.bufferUpdateTime) + " ms", 8
+    );
     renderer.printLeftAligned(
         "     Instance buffer updating   " + std::format(
             FRAME_TIME_FORMAT_STRING, renderer.instanceBufferUpdateTime) +
-            " ms", 9);
+            " ms", 9
+    );
     renderer.printLeftAligned(
         "   Queue Submitting  " + std::format(
-            FRAME_TIME_FORMAT_STRING, curr.queueSubmitTime) + " ms", 10);
+            FRAME_TIME_FORMAT_STRING, curr.queueSubmitTime) + " ms", 10
+    );
     renderer.printLeftAligned(
         "   Presenting        " + std::format(
-            FRAME_TIME_FORMAT_STRING, curr.presentTime) + " ms", 11);
+            FRAME_TIME_FORMAT_STRING, curr.presentTime) + " ms", 11
+    );
 
     renderer.printRightAligned(
-        "Device: " + renderer.ctxt.getDeviceName(), 0);
+        "Device: " + renderer.ctxt.getDeviceName(), 0
+    );
     renderer.printRightAligned(
         "GPU Frame time: " + std::format(
-            FRAME_TIME_FORMAT_STRING, renderer.getGPUFrameTime()) + " ms", 1);
+            FRAME_TIME_FORMAT_STRING, renderer.getGPUFrameTime()) + " ms", 1
+    );
     renderer.printRightAligned(
-        std::format("VSync: {}", renderer.VSyncOn), 2);
+        std::format("VSync: {}", renderer.VSyncOn), 2
+    );
+    renderer.printRightAligned(
+        std::string{ to_string(renderer.getMode()) }, 3
+    );
 #ifdef TEST_ALPHABET
-    renderer.printRightAligned("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 3);
-    renderer.printRightAligned("abcdefghijklmnopqrstuvwxyz", 4);
-    renderer.printRightAligned("0123456789", 5);
-    renderer.printRightAligned("!@#$%^&*()", 6);
-    renderer.printRightAligned(",./<>?;':", 7);
-    renderer.printRightAligned("[]\\{}|-=_+`~", 8);
+#define ALPHABET_START 4
+    renderer.printRightAligned("ABCDEFGHIJKLMNOPQRSTUVWXYZ", ALPHABET_START);
+    renderer.printRightAligned("abcdefghijklmnopqrstuvwxyz", ALPHABET_START + 1);
+    renderer.printRightAligned("0123456789", ALPHABET_START + 2);
+    renderer.printRightAligned("!@#$%^&*()", ALPHABET_START + 3);
+    renderer.printRightAligned(",./<>?;':", ALPHABET_START + 4);
+    renderer.printRightAligned("[]\\{}|-=_+`~", ALPHABET_START + 5);
 #endif
     renderer.flush();
 }
@@ -284,18 +296,25 @@ void Application::handleKey(
         toggleVSync();
     }
     if (key == GLFW_KEY_8 && action == GLFW_PRESS) {
-        renderer.setMode(WindowMode::windowed);
+        setWindowed();
     }
     if (key == GLFW_KEY_9 && action == GLFW_PRESS) {
-        renderer.setMode(WindowMode::borderless);
+        setBorderless();
     }
     if (key == GLFW_KEY_0 && action == GLFW_PRESS) {
 #ifdef FULLSCREEN_DISABLE
-        renderer.setMode(WindowMode::fullscreen);
+        setFullscreen();
 #else
         std::cout << "Fullscreen disabled" << std::endl;
 #endif
-
+    }
+    if (key == GLFW_KEY_ENTER && action == GLFW_PRESS) {
+        bool alt_held = keys[GLFW_KEY_RIGHT_ALT] || keys[GLFW_KEY_LEFT_ALT]
+            || (glfwGetKey(renderer.getWindow(), GLFW_KEY_RIGHT_ALT) == GLFW_PRESS)
+            || (glfwGetKey(renderer.getWindow(), GLFW_KEY_LEFT_ALT) == GLFW_PRESS);
+        if (alt_held) {
+            toggleWindowMode();
+        }
     }
     if (key == GLFW_KEY_H && action == GLFW_PRESS) {
         printHelp();
@@ -326,6 +345,21 @@ void Application::toggleVSync() {
 #endif
     renderer.recreateSwapChain();
 }
+
+void Application::toggleWindowMode() {
+    switch (renderer.getMode()) {
+    case WindowMode::windowed:
+        renderer.setMode(borderless);
+        break;
+    default:
+        renderer.setMode(windowed);
+        break;
+    }
+}
+
+void Application::setWindowed() { renderer.setMode(windowed); }
+void Application::setBorderless() { renderer.setMode(borderless); }
+void Application::setFullscreen() { renderer.setMode(fullscreen); }
 
 void Application::resetKeys() {
     std::fill(std::begin(keys), std::end(keys), false);

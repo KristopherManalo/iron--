@@ -86,8 +86,8 @@ private:
 	std::vector<SpriteID> glyphIDs;
 	std::vector<SpriteInstance> instances;
 
-	float leftMargin = 10.0f;
-	float rightMargin = 10.0f;
+	float leftMargin = 20.0f;
+	float rightMargin = 20.0f;
 	float rowHeight = DEBUG_CHAR_WIDTH + DEBUG_LINE_PADDING;
 
 	//std::array<float, ROW_NUMBERS> rows;

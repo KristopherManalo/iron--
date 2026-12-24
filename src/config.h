@@ -11,6 +11,8 @@
 
 #define IN_TITLE_SHOW_FPS
 
+#define TEST_ALPHABET
+
 /**
 * DO NOT MODIFY BELOW
 * Sets release build flags

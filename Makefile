@@ -1,4 +1,4 @@
-ifeq ($(OS),WINDOWS_NT)
+ifeq ($(OS),Windows_NT)
 	DEBUG_PRESET := win-x64-debug
 	RELEASE_PRESET := win-x64-release
 	IGNORE_ERR := || exit /b 0

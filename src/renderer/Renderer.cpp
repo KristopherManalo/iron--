@@ -282,6 +282,10 @@ void Renderer::setMode(WindowMode newMode) {
 	std::cout << "switched to " << mode << std::endl;
 }
 
+WindowMode Renderer::getMode() const {
+	return this->mode;
+}
+
 void Renderer::createFramebuffers() {
 	const auto& imageViews = ctxt.getSwapChainImageViews();
 	VkExtent2D extent = ctxt.getSwapChainExtent();

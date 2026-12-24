@@ -63,6 +63,12 @@ private:
 
 	void toggleVSync();
 
+	void toggleWindowMode();
+
+	void setWindowed();
+	void setBorderless();
+	void setFullscreen();
+
 	void resetKeys();
 
 	void processMovement(float deltaTime);
