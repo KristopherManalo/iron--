@@ -18,6 +18,15 @@ target_link_libraries(TypesTests PRIVATE
     imm_graphics
 )
 
+add_executable(SceneTests
+	scene/SceneVirtualTests.cpp
+)
+
+target_link_libraries(SceneTests PRIVATE
+    GTest::gtest_main
+    imm_graphics
+)
+
 
 # Ensure shaders are compiled before running/building tests
 add_dependencies(RendererTests
@@ -29,6 +38,10 @@ add_dependencies(TypesTests
     CopyAssets
 )
 
+add_dependencies(SceneTests
+	CopyAssets
+)
+
 # Google Test discovery
 include(GoogleTest)
 
@@ -37,6 +50,9 @@ gtest_discover_tests(RendererTests PROPERTIES
 )
 
 gtest_discover_tests(TypesTests PROPERTIES
+    WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" 
+)
+gtest_discover_tests(SceneTests PROPERTIES
     WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" 
 )
 

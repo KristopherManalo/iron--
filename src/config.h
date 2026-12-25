@@ -1,8 +1,11 @@
 // config.h
 #pragma once
+#include <vulkan/vulkan_core.h>
 
 #define APP_VERSION VK_MAKE_API_VERSION(0, 0, 1, 0)
 #define FULLSCREEN_DISABLED
+
+#define INCLUDE_LEGACY_TRIANGLE
 
 // Forces present mode to be UNCAPPED if supported
 // else forces MAILBOX
@@ -22,4 +25,5 @@
 #undef PRESENT_MODE_UNCAPPED
 // Turns off showing fps in title
 #undef IN_TITLE_SHOW_FPS
+#undef INCLUDE_LEGACY_TRIANGLE
 #endif

@@ -21,6 +21,7 @@
 #include <utility>
 #include <types/SpriteUV.h>
 #include <iostream>
+#include <span>
 
 SpriteRenderer::SpriteRenderer(
 	VkContext& ctxt,
@@ -110,23 +111,25 @@ void SpriteRenderer::cleanup() {
 	indexBuffer.reset();
 }
 
+#define drawInit() \
+    vkCmdBindPipeline( \
+		commandBuffer, \
+		VK_PIPELINE_BIND_POINT_GRAPHICS, \
+		graphicsPipeline \
+	); \
+	\
+	VkBuffer vertexBuffers[] = { \
+		vertexBuffer->get(), \
+		nullptr \
+	}; \
+	\
+	VkDeviceSize offsets[] = { 0, 0 }; \
+
 void SpriteRenderer::draw(
 	VkCommandBuffer commandBuffer,
 	uint32_t currentFrame
 ) {
-	vkCmdBindPipeline(
-		commandBuffer,
-		VK_PIPELINE_BIND_POINT_GRAPHICS,
-		graphicsPipeline
-	);
-
-	VkBuffer vertexBuffers[] = {
-		vertexBuffer->get(),
-		nullptr
-	};
-
-	VkDeviceSize offsets[] = { 0, 0 };
-
+	drawInit();
 	for (size_t sheetIndex = 0;
 		sheetIndex < spriteSheets.size();
 		++sheetIndex) {
@@ -185,6 +188,63 @@ void SpriteRenderer::draw(
 	}
 }
 
+void SpriteRenderer::draw(
+	VkCommandBuffer commandBuffer,
+	uint32_t currentFrame,
+	std::span<const uint32_t> sheetIndcies
+) {
+	drawInit();
+	for (const uint32_t sheetIndex : sheetIndcies) {
+		if (sheetIndex >= spriteSheets.size()) return;
+		auto batch = spriteSheets[sheetIndex]->getSprites();
+		if (batch->empty()) {
+			continue;
+		}
+        // Bind the sheet's descriptor set for current frame
+        VkDescriptorSet descriptorSet =
+            descriptorSets[sheetIndex][currentFrame];
+
+        vkCmdBindDescriptorSets(
+            commandBuffer,
+            VK_PIPELINE_BIND_POINT_GRAPHICS,
+            pipelineLayout,
+            0,
+            1,
+            &descriptorSet,
+            0,
+            nullptr
+        );
+
+        // Bind this sheet's instance buffer.
+        vertexBuffers[1] =
+            instanceBuffers[sheetIndex][currentFrame]->get();
+
+        vkCmdBindVertexBuffers(
+            commandBuffer,
+            0,
+            2,
+            vertexBuffers,
+            offsets
+        );
+
+        vkCmdBindIndexBuffer(
+            commandBuffer,
+            indexBuffer->get(),
+            0,
+            VK_INDEX_TYPE_UINT16
+        );
+
+        vkCmdDrawIndexed(
+            commandBuffer,
+            indexCount,
+            static_cast<uint32_t>(batch->size()),
+            0,
+            0,
+            0
+        );
+	}
+}
+
 void SpriteRenderer::drawScreenSpace(
 	VkCommandBuffer commandBuffer,
 	uint32_t currentFrame,
@@ -197,9 +257,10 @@ void SpriteRenderer::drawScreenSpace(
 		throw std::runtime_error("Attempting to draw a non-screen sprite");
 	}
 
-	const auto* batch = getBatch(sheetIndex);
-
-	if (!batch || batch->empty()) return;
+    auto batch = spriteSheets[sheetIndex]->getSprites();
+    if (batch->empty()) {
+        return;
+    }
 
 	VkViewport viewport{
 	.x = 0.0f,
@@ -256,7 +317,6 @@ void SpriteRenderer::drawScreenSpace(
 		0,
 		VK_INDEX_TYPE_UINT16
 	);
-
 
 	vkCmdDrawIndexed(
 		commandBuffer,

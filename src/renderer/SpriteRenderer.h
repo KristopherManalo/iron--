@@ -19,6 +19,7 @@
 #include <array>
 #include <optional>
 #include <utility>
+#include <span>
 
 /// @brief Subrenderer that
 /// allows 2d images to be rendered
@@ -46,14 +47,32 @@ public:
 	/// @brief Cleans any class variables
 	void cleanup();
 
-	/// @brief Puts commands to draw
+	/// @brief Puts commands to draw all sprites
 	/// into command buffer.
-	/// @param commandBuffer Buffer to put commands
+	/// @param commandBuffer Buffer to put commands.
+	/// @param currentFrame Frame to draw to.
+    /// @depcrecated Preference to draw with index of sheet,
+	/// provide sheetIndices.
 	void draw(
 		VkCommandBuffer commandBuffer,
 		uint32_t currentFrame
 	);
 
+	/// @brief Puts command to draw all inputed spriteIndex
+	/// into command buffer.
+	/// @param commandBuffer  Buffer to put commands.
+	/// @param currentFrame Frame to draw to.
+	/// @param sheetIndices Span of sheet indices to draw.
+	void draw(
+		VkCommandBuffer commandBuffer,
+		uint32_t currentFrame,
+		std::span<const uint32_t> sheetIndices
+	);
+
+	/// @brief 
+	/// @param commandBuffer 
+	/// @param currentFrame 
+	/// @param sheetIndex 
 	void drawScreenSpace(
 		VkCommandBuffer commandBuffer,
 		uint32_t currentFrame,

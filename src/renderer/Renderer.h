@@ -5,13 +5,10 @@
 
 #include <memory>
 #include <string>
-#include <fstream>
 
 #include "Vulkan/VkContext.h"
 #include "renderer/RenderPassManager.h"
 #include "scene/Camera.h"
-
-#include "types/CameraUBO.h"
 
 #include <cstdint>
 #include <vector>
@@ -25,10 +22,13 @@
 #include "renderer/TriangleRenderer.h"
 #include "renderer/SpriteRenderer.h"
 #include "renderer/DebugOverlay.h"
-#include <array>
-#include <resources/Buffer.h>
-#include <vulkan/vulkan_core.h>
 #pragma endregion
+#include "resources/Buffer.h"
+#include "vulkan/vulkan_core.h"
+#include <array>
+#include <ostream>
+#include <string_view>
+#include "config.h"
 
 enum WindowMode {
     windowed,
@@ -181,8 +181,9 @@ private:
     std::vector<VkFence> imagesInFlight;
 
     RenderPassManager renderPassManager;
-
+#ifdef INCLUDE_LEGACY_TRIANGLE
     TriangleRenderer triangleRenderer;
+#endif
     SpriteRenderer spriteRenderer;
     DebugOverlay debugOverlay;
 
@@ -203,6 +204,10 @@ private:
     void createFramebuffers();
     void cleanupFramebuffers();
 
+    void setViewportScissor(
+        VkCommandBuffer commandBuffer
+    );
+
     void recordCommandBuffer(
         VkCommandBuffer commandBuffer,
         uint32_t imageIndex,
@@ -215,7 +220,6 @@ private:
         int width,
         int height
     );
-
 
     void createUniformBuffers();
     void updateUniformBuffer(uint32_t currentFrame);
