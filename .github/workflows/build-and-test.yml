@@ -63,7 +63,6 @@ jobs:
       - name: Build test targets
         run: |
           cmake --build build \
-            --target RendererTests TypesTests \
             --parallel 2
 
       - name: Run tests
