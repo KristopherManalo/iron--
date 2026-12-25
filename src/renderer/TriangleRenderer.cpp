@@ -30,23 +30,6 @@ void TriangleRenderer::draw(VkCommandBuffer commandBuffer) {
 		graphicsPipeline
 	);
 
-	VkViewport viewport{
-		.x = 0.0f,
-		.y = 0.0f,
-		.width = static_cast<float>(ctxt.getSwapChainExtent().width),
-		.height = static_cast<float>(ctxt.getSwapChainExtent().height),
-		.minDepth = 0.0f,
-		.maxDepth = 1.0f,
-	};
-
-	vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
-
-	VkRect2D scissor{
-		.offset = {0, 0},
-		.extent = ctxt.getSwapChainExtent(),
-	};
-
-	vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
 
 	vkCmdDraw(commandBuffer, 3, 1, 0, 0);
 }

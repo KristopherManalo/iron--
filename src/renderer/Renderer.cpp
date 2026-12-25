@@ -18,12 +18,16 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <iostream>
 #include <chrono>
+#include <span>
+#include "config.h"
 
 using Clock = std::chrono::steady_clock;
 
 Renderer::Renderer() :
 	camera(16.0f, 9.0f),
+#ifdef INCLUDE_LEGACY_TRIANGLE
 	triangleRenderer(ctxt, renderPassManager),
+#endif
 	spriteRenderer(ctxt, renderPassManager),
 	debugOverlay(ctxt, spriteRenderer) {
 	mode = WindowMode::windowed;
@@ -51,9 +55,9 @@ void Renderer::initialize(
 	);
 
 	createUniformBuffers();
-
+#ifdef INCLUDE_LEGACY_TRIANGLE
 	triangleRenderer.initialize();
-
+#endif
 	const std::vector<SpriteUV> atlasSprites = {
 	{ { 0.02f, 0.02f },{ 0.48f, 0.48f } },
 	{ { 0.52f, 0.02f },{ 0.98f, 0.48f } },
@@ -151,7 +155,9 @@ void Renderer::cleanup() {
 		vkDeviceWaitIdle(ctxt.getDevice());
 	}
 	spriteRenderer.cleanup();
+#ifdef INCLUDE_LEGACY_TRIANGLE
 	triangleRenderer.cleanup();
+#endif
 	cleanupUniformBuffers();
 	cleanupFramebuffers();
 	renderPassManager.cleanup();
@@ -554,6 +560,26 @@ void Renderer::clearDebugText() {
 	debugOverlay.clear();
 }
 
+void Renderer::setViewportScissor(
+	VkCommandBuffer commandBuffer
+) {
+    VkViewport viewport{
+        .x = 0.0f,
+        .y = 0.0f,
+        .width = static_cast<float>(ctxt.getSwapChainExtent().width),
+        .height = static_cast<float>(ctxt.getSwapChainExtent().height),
+        .minDepth = 0.0f,
+        .maxDepth = 1.0f,
+    };
+    vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+
+    VkRect2D scissor{
+        .offset = {0, 0},
+        .extent = ctxt.getSwapChainExtent(),
+    };
+    vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+}
+
 void Renderer::recordCommandBuffer(
 	VkCommandBuffer commandBuffer,
 	uint32_t imageIndex,
@@ -609,11 +635,18 @@ void Renderer::recordCommandBuffer(
 		0
 	);
 
-	// Future:
-	// meshRenderer.draw(commandBuffer);
-	triangleRenderer.draw(commandBuffer);
+	setViewportScissor(commandBuffer);
 
-	spriteRenderer.draw(commandBuffer, currentFrame);
+	// Future:
+	//meshRenderer.draw(commandBuffer);
+#ifdef INCLUDE_LEGACY_TRIANGLE
+	triangleRenderer.draw(commandBuffer);
+#endif
+	spriteRenderer.draw(
+		commandBuffer, 
+		currentFrame,
+		std::span<const uint32_t>({0, 1, 2})
+	);
 	spriteRenderer.drawScreenSpace(
 		commandBuffer,
 		currentFrame,
