@@ -173,7 +173,7 @@ void Application::mainLoop() {
             std::cout << "WAS RESIZED :3" << std::endl;
         }
 #endif
-        renderer.drawFrame(std::array<uint32_t, 2>({ 0, 1 }));
+        renderer.drawFrame(std::array<uint32_t, 2>({ 1, 2 }));
         //renderer.drawFrame(scene.getIds());
 
         if (elapsedTime > 50.0f) {

@@ -30,26 +30,31 @@ SpriteRenderer::SpriteRenderer(
 }
 
 void SpriteRenderer::initialize(
-	const std::array<std::unique_ptr<Buffer>, 
+	std::array<std::unique_ptr<Buffer>, 
 		VkContext::MAX_FRAMES_IN_FLIGHT>& 
 		worldUniformBuffers,
-	const std::array<std::unique_ptr<Buffer>, 
+	std::array<std::unique_ptr<Buffer>, 
 		VkContext::MAX_FRAMES_IN_FLIGHT>& 
 		screenUniformBuffers
 ) {
+	wub = worldUniformBuffers;
+	sub = screenUniformBuffers;
 	createVertexBuffer();
 	createIndexBuffer();
 
+	initializePipeline();
+
+	inited = true;
+}
+
+void SpriteRenderer::initializePipeline(
+) {
 	createInstanceBuffers();
 
 	createDescriptorSetLayout();
 	createDescriptorPool();
-	createDescriptorSets(
-		worldUniformBuffers
-	);
-	createScreenSpaceDescriptorSets(
-		screenUniformBuffers
-	);
+	createDescriptorSets();
+	createScreenSpaceDescriptorSets();
 
 	createPipelineLayout();
 	createGraphicsPipeline();
@@ -57,7 +62,13 @@ void SpriteRenderer::initialize(
 	createScreenSpacePipeline();
 }
 
-void SpriteRenderer::cleanup() {
+void SpriteRenderer::reinitialize(
+) {
+	cleanupPipeline();
+	initializePipeline();
+}
+
+void SpriteRenderer::cleanupPipeline() {
 	VkDevice device = ctxt.getDevice();
 
 	// Graphics pipeline resources
@@ -100,8 +111,10 @@ void SpriteRenderer::cleanup() {
 
 	// Per-sheet instance buffers
 	instanceBuffers.clear();
+}
 
-	// CPU-side instance batches
+void SpriteRenderer::cleanup() {
+	cleanupPipeline();
 
 	// Sprite sheets (textures and atlas buffers)
 	spriteSheets.clear();
@@ -343,11 +356,14 @@ uint32_t SpriteRenderer::loadSpriteSheet(
 			maxInstances
 		)
 	);
-	std::array<bool, VkContext::MAX_FRAMES_IN_FLIGHT> dirtyFrames;
+	std::array<bool, VkContext::MAX_FRAMES_IN_FLIGHT> dirtyFrames{};
 	dirtyFrames.fill(true);
 	dirty.push_back(
 		dirtyFrames
 	);
+	if (inited) {
+		reinitialize();
+	}
 	return static_cast<uint32_t>(spriteSheets.size() - 1);
 }
 
@@ -727,9 +743,9 @@ void SpriteRenderer::createDescriptorPool() {
 }
 
 void SpriteRenderer::createDescriptorSets(
-	const std::array<std::unique_ptr<Buffer>, 
-		VkContext::MAX_FRAMES_IN_FLIGHT>&
-		uniformBuffers
+	//const std::array<std::unique_ptr<Buffer>, 
+	//	VkContext::MAX_FRAMES_IN_FLIGHT>&
+	//	uniformBuffers
 ) {
 	const size_t sheetCount = spriteSheets.size();
 
@@ -792,7 +808,7 @@ void SpriteRenderer::createDescriptorSets(
 			frame < VkContext::MAX_FRAMES_IN_FLIGHT;
 			++frame) {
 			VkDescriptorBufferInfo cameraInfo{
-				.buffer = uniformBuffers[frame]->get(),
+				.buffer = wub[frame]->get(),
 				.offset = 0,
 				.range = sizeof(CameraUBO)
 			};
@@ -1034,9 +1050,9 @@ void SpriteRenderer::createScreenSpacePipeline() {
 }
 
 void SpriteRenderer::createScreenSpaceDescriptorSets(
-	const std::array<std::unique_ptr<Buffer>,
-		VkContext::MAX_FRAMES_IN_FLIGHT>&
-		uniformBuffers
+	//const std::array<std::unique_ptr<Buffer>,
+	//	VkContext::MAX_FRAMES_IN_FLIGHT>&
+	//	uniformBuffers
 ) {
 	const uint32_t sheetCount =
 		static_cast<uint32_t>(spriteSheets.size());
@@ -1087,7 +1103,7 @@ void SpriteRenderer::createScreenSpaceDescriptorSets(
 			};
 
 			VkDescriptorBufferInfo cameraInfo{
-				.buffer = uniformBuffers[frame]->get(),
+				.buffer = sub[frame]->get(),
 				.offset = 0,
 				//.range = sizeof(CameraUBO)
 				.range = VK_WHOLE_SIZE
