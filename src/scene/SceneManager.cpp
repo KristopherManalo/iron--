@@ -31,3 +31,7 @@ void SceneManager::update(
 const std::string& SceneManager::getName() const {
     return currentScene->getName();
 }
+
+const std::span<const uint32_t> SceneManager::getIds() const {
+    return currentScene->getIds();
+}

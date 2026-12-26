@@ -32,6 +32,7 @@
 #include <types/SpriteUV.h>
 #include <types/SpriteSheet.h>
 #include <types/SpriteInstance.h>
+#include <span>
 
 enum WindowMode {
     windowed,
@@ -86,11 +87,11 @@ public:
     float queueSubmitTime = 0.0f;
     float presentTime = 0.0f;
 
+    bool framebufferResized = false;
+
     /// @briefInitializes any necesarry
     /// sub-renderers
     Renderer();
-
-    bool framebufferResized = false;
 
     /// @brief Initializes renderer.
     /// @param progName Name of window
@@ -101,6 +102,13 @@ public:
     /// @brief Performs cleanup operations.
     void cleanup();
 
+    /// @brief Loads sprite sheet into the
+    /// sprite renderer.
+    /// @param path Path to sprite sheet.
+    /// @param atlasSprites Definition of sprites in sheet.
+    /// @param space (Optional) Renderspace of sheet.
+    /// @param maxInstances (Optional) Maximum number of instances.
+    /// @return Index of sprite sheet.
     uint32_t loadSpriteSheet(
         std::string path,
         std::vector<SpriteUV> atlasSprites,
@@ -108,49 +116,96 @@ public:
         uint32_t maxInstances = 252
     );
 
+    /// @brief Adds instance to sprite renderer's
+    /// array of sprite instances.
+    /// @param sheetID Index of sprite sheet.
+    /// @param instance Data of instance.
+    /// @return {sheet index, sprite index} of sprite instance.
     SpriteID addSprite(
         uint32_t sheetID,
         SpriteInstance instance
     );
     
     /// @brief Tells renderer to draw a frame.
+    /// @param toDraw SpriteSheets to draw
     /// @param clearColor Background color
     void drawFrame(
+        std::span<const uint32_t> toDraw,
         glm::vec4 clearColor = DEFAULT_CLEAR_COLOR
     );
 
 #define DEFAULT_COLOR {0.0f, 0.0f, 0.0f, 1.0f}
+    /// @brief Prints text to debug overlay
+    /// from absolute position.
+    /// Successive characters will move rightwards.
+    ///
+    /// Text does not wrap.
+    /// @param text Chars to print.
+    /// @param pos Position to start printing.
+    /// @param color (Optional) Color of text.
     void printAbsolute(
         std::string text,
         glm::vec3 pos,
         glm::vec4 color = DEFAULT_COLOR
     );
 
+    /// @brief Prints text to debug overlay
+    /// from predefined rows.
+    /// Successive characters will move rightwards.
+    ///
+    /// Text does not wrap.
+    /// @param text Chars to print.
+    /// @param row Position to start printing.
+    /// @param color (Optional) Color of text.
     void printLeftAligned(
         std::string text,
         int row,
         glm::vec4 color = DEFAULT_COLOR
     );
 
+    /// @brief Prints text to debug overlay
+    /// from predefined rows.
+    /// Pushes leftmost character left as 
+    /// more characters printed.
+    /// 
+    /// Text does not wrap.
+    /// @param text Chars to print.
+    /// @param row Position to start printing.
+    /// @param color (Optional) Color fo text.
     void printRightAligned(
         std::string text,
         int row,
         glm::vec4 color = DEFAULT_COLOR
     );
 
+    /// @brief Flushes staged text by 
+    /// renderer.print* methods.
+    ///
+    /// Text will not render without flushing.
     void flush();
 
+
+    /// @brief Clears all text from overlay.
+    ///
+    /// Does not need to be flushed.
+    void clearDebugText();
+
+    /// @brief Resizes window.
+    /// @param extent 
     void resize(VkExtent2D extent) {
         updateScreenSpaceUniformBuffers();
         debugOverlay.resize(extent);
     }
 
-    void clearDebugText();
-
+    /// @brief Recreates swapchain.
     void recreateSwapChain();
 
+    /// @brief Gets GLFWwindow renderer is bound to.
+    /// @return Bound window.
     GLFWwindow* getWindow() const;
 
+    /// @brief Gets GPU Frametime
+    /// @return Frametime in Milliseconds.
     double getGPUFrameTime() const;
 
     void setResizeCallback(ResizeCallback callback);
@@ -163,12 +218,20 @@ public:
 
     bool shouldClose() const;
 
+    /// @brief Marks window as should close
     void setShouldClose() const;
 
+    /// @brief Polls GLFWwindow's input.
     void pollEvents() const;
 
+    /// @brief Sets window mode of program.
+    ///
+    /// Accepts windowed, fullscreen, borderless.
+    /// @param newMode Desired mode.
     void setMode(WindowMode newMode);
 
+    /// @brief Gets current mode of window.
+    /// @return Mode of window.
     WindowMode getMode() const;
 private:
     static constexpr int WIDTH = 1280;
@@ -224,6 +287,7 @@ private:
     );
 
     void recordCommandBuffer(
+        std::span<const uint32_t> toDraw,
         VkCommandBuffer commandBuffer,
         uint32_t imageIndex,
         glm::vec4 clearColor,

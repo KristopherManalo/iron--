@@ -34,6 +34,10 @@ void Scene::bindSheets(
     }
 }
 
+const std::span<const uint32_t> Scene::getIds() const {
+    return std::span<const uint32_t>(ids);
+}
+
 const std::vector<uint32_t> Scene::getSheets() const {
     return ids;
 }

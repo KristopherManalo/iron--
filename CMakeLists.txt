@@ -28,6 +28,8 @@ find_package(Vulkan REQUIRED)
 add_library(imm_core STATIC
     src/scene/Scene.h
     src/scene/Scene.cpp
+
+    src/scene/subscene/WorldScene.h
     
     src/scene/Camera.h
     src/scene/Camera.cpp

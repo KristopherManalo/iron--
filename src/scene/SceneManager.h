@@ -5,6 +5,7 @@
 #include <string>
 #include <types/UserInput.h>
 #include <renderer/Renderer.h>
+#include <span>
 
 struct SceneContext {
 
@@ -28,6 +29,7 @@ public:
 	);
 
     const std::string& getName() const;
+	const std::span<const uint32_t> getIds() const;
 private:
 	std::unique_ptr<Scene> currentScene;
 	UserInput &userIn;

@@ -14,6 +14,7 @@
 #include <chrono>
 #include <vulkan/vk_enum_string_helper.h>
 #include "scene/SceneManager.h"
+#include <cstdint>
 
 Application::Application() 
     : scene(userIn, renderer) {
@@ -172,7 +173,8 @@ void Application::mainLoop() {
             std::cout << "WAS RESIZED :3" << std::endl;
         }
 #endif
-        renderer.drawFrame();
+        renderer.drawFrame(std::array<uint32_t, 2>({ 0, 1 }));
+        //renderer.drawFrame(scene.getIds());
 
         if (elapsedTime > 50.0f) {
             calculateStats();

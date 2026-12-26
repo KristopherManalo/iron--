@@ -165,6 +165,30 @@ void Renderer::cleanup() {
 	cleanupWindow();
 }
 
+uint32_t Renderer::loadSpriteSheet(
+	std::string path,
+	std::vector<SpriteUV> atlasSprites,
+	RenderSpace space,
+	uint32_t maxInstances
+) {
+	return spriteRenderer.loadSpriteSheet(
+		path,
+		atlasSprites,
+		space,
+		maxInstances
+	);
+}
+
+SpriteID Renderer::addSprite(
+	uint32_t sheetID,
+	SpriteInstance instance 
+) {
+	return spriteRenderer.addSprite(
+		sheetID,
+		instance
+	);
+}
+
 void Renderer::recreateSwapChain() {
 	int width = 0;
 	int height = 0;
@@ -337,6 +361,7 @@ void Renderer::cleanupFramebuffers() {
 }
 
 void Renderer::drawFrame(
+	std::span<const uint32_t> toDraw,
 	glm::vec4 clearColor
 ) {
 	VkDevice device = ctxt.getDevice();
@@ -434,6 +459,7 @@ void Renderer::drawFrame(
 	start = Clock::now();
 	// Record rendering commands
 	recordCommandBuffer(
+		toDraw,
 		commandBuffer, 
 		imageIndex,
 		clearColor,
@@ -581,6 +607,7 @@ void Renderer::setViewportScissor(
 }
 
 void Renderer::recordCommandBuffer(
+    std::span<const uint32_t> toDraw,
 	VkCommandBuffer commandBuffer,
 	uint32_t imageIndex,
 	glm::vec4 clearColor,
@@ -645,7 +672,7 @@ void Renderer::recordCommandBuffer(
 	spriteRenderer.draw(
 		commandBuffer, 
 		currentFrame,
-		std::span<const uint32_t>({0, 1, 2})
+		toDraw
 	);
 	spriteRenderer.drawScreenSpace(
 		commandBuffer,
