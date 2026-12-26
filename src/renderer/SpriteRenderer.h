@@ -36,13 +36,19 @@ public:
 	/// @brief Initializes any necesarry 
 	/// class variables
 	void initialize(
-		const std::array<std::unique_ptr<Buffer>, 
+		std::array<std::unique_ptr<Buffer>, 
 			VkContext::MAX_FRAMES_IN_FLIGHT>&
 			worldUniformBuffers,
-		const std::array<std::unique_ptr<Buffer>,
+		std::array<std::unique_ptr<Buffer>,
 			VkContext::MAX_FRAMES_IN_FLIGHT>&
 			screenUniformBuffers
 	);
+
+	/// @brief Reinitializes resources.
+	///
+	/// Should not have to be called, but is
+	/// still public method.
+	void reinitialize();
 
 	/// @brief Cleans any class variables
 	void cleanup();
@@ -135,6 +141,8 @@ private:
 	VkContext& ctxt;
 	RenderPassManager& rpm;
 
+	bool inited = false;
+
 	static constexpr std::array<Vertex, 4> vertices{ {
 		{ { -0.5f, -0.5f },{ 0.0f, 0.0f } },
 		{ { 0.5f, -0.5f },{ 1.0f, 0.0f } },
@@ -182,8 +190,8 @@ private:
 
 	std::vector<std::unique_ptr<SpriteSheet>> spriteSheets;
 
-	//std::vector<std::vector<SpriteInstance>> instanceBatches;
-
+	std::span<std::unique_ptr<Buffer>> wub;
+	std::span<std::unique_ptr<Buffer>> sub;
 
 	void createPipelineLayout();
 	void createGraphicsPipeline();
@@ -191,18 +199,11 @@ private:
 	void createDescriptorSetLayout();
 	void createDescriptorPool();
 	void createDescriptorSets(
-		const std::array<std::unique_ptr<Buffer>, 
-			VkContext::MAX_FRAMES_IN_FLIGHT>&
 	);
 
-	//void createScreenSpacePipelineLayout();
 	void createScreenSpacePipeline();
 
-	//void createScreenSpaceDescriptorSetLayout();
-	//void createScreenSpaceDescriptorPool();
 	void createScreenSpaceDescriptorSets(
-		const std::array<std::unique_ptr<Buffer>,
-			VkContext::MAX_FRAMES_IN_FLIGHT>&
 	);
 
 	void copyBuffer(
@@ -226,5 +227,8 @@ private:
 
 	void createInstanceBuffers();
 
+	void initializePipeline(
+	);
+	void cleanupPipeline();
 };
 

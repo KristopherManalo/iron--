@@ -3,14 +3,24 @@
 #include <memory>
 #include "Scene.h"
 #include <string>
+#include <types/UserInput.h>
+#include <renderer/Renderer.h>
+#include <span>
 
+struct SceneContext {
+
+};
 
 class SceneManager {
 public:
+	SceneManager(
+		UserInput& userIn,
+		Renderer& renderer
+	);
 
 	std::unique_ptr<Scene> setScene(
-		std::unique_ptr<Scene> scene, 
-		SceneContext& context
+		std::unique_ptr<Scene> scene
+		//SceneContext& context
 	);
 
 
@@ -19,6 +29,9 @@ public:
 	);
 
     const std::string& getName() const;
+	const std::span<const uint32_t> getIds() const;
 private:
 	std::unique_ptr<Scene> currentScene;
+	UserInput &userIn;
+	Renderer& renderer;
 };

@@ -13,8 +13,14 @@
 #include <string>
 #include <chrono>
 #include <vulkan/vk_enum_string_helper.h>
+#include "scene/SceneManager.h"
+#include <cstdint>
 
-void Application::run() {
+Application::Application() 
+    : currScene(userIn, renderer) {
+}
+
+void Application::init() {
 #ifndef NDEBUG
     std::cout << "Hello world\n";
 #endif
@@ -36,6 +42,9 @@ void Application::run() {
     renderer.setMoveCallback([this](int xpos, int ypos) {
         handleMove(xpos, ypos);
     });
+}
+
+void Application::run() {
 
     mainLoop();
 
@@ -43,6 +52,9 @@ void Application::run() {
 }
 
 void Application::cleanup() {
+    for (auto& scene : scenes) {
+        scene.~Scene();
+    }
     renderer.cleanup();
 }
 
@@ -167,7 +179,8 @@ void Application::mainLoop() {
             std::cout << "WAS RESIZED :3" << std::endl;
         }
 #endif
-        renderer.drawFrame();
+        renderer.drawFrame(std::array<uint32_t, 2>({ 1, 2 }));
+        //renderer.drawFrame(scene.getIds());
 
         if (elapsedTime > 50.0f) {
             calculateStats();

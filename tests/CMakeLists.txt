@@ -11,6 +11,7 @@ add_executable(TypesTests
     types/SpriteSheetTests.cpp
     types/SpriteUVTests.cpp
     types/BitmapFontTests.cpp
+    types/UserInputTests.cpp
 )
 
 target_link_libraries(TypesTests PRIVATE
