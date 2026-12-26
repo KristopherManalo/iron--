@@ -29,6 +29,9 @@
 #include <ostream>
 #include <string_view>
 #include "config.h"
+#include <types/SpriteUV.h>
+#include <types/SpriteSheet.h>
+#include <types/SpriteInstance.h>
 
 enum WindowMode {
     windowed,
@@ -97,6 +100,18 @@ public:
 
     /// @brief Performs cleanup operations.
     void cleanup();
+
+    uint32_t loadSpriteSheet(
+        std::string path,
+        std::vector<SpriteUV> atlasSprites,
+        RenderSpace space = RenderSpace::World,
+        uint32_t maxInstances = 252
+    );
+
+    SpriteID addSprite(
+        uint32_t sheetID,
+        SpriteInstance instance
+    );
     
     /// @brief Tells renderer to draw a frame.
     /// @param clearColor Background color

@@ -13,6 +13,11 @@
 #include <string>
 #include <chrono>
 #include <vulkan/vk_enum_string_helper.h>
+#include "scene/SceneManager.h"
+
+Application::Application() 
+    : scene(userIn, renderer) {
+}
 
 void Application::run() {
 #ifndef NDEBUG

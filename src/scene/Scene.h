@@ -6,7 +6,7 @@
 #include <span>
 #include <unordered_set>
 #include <vector>
-//#include "renderer/Renderer.h"
+#include "types/UserInput.h"
 
 
 class Scene {
@@ -18,8 +18,8 @@ public:
 
     virtual const std::string& getName() const = 0;
 
-    virtual void initialize() = 0;
-    virtual void update(float deltaTime) = 0;
+    virtual void initialize();
+    virtual void update(float deltaTime, UserInput userIn) = 0;
     virtual void bindSheet(uint32_t sheetID);
     virtual void bindSheets(std::span<const uint32_t> sheetIDs);
 

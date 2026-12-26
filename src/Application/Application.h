@@ -3,10 +3,14 @@
 #include <chrono>
 
 #include "renderer/Renderer.h"
+#include "types/UserInput.h"
+#include "scene/SceneManager.h"
 
 /// @brief Application entry point
 class Application {
 public:
+	Application();
+
 	/// @brief Runs program
 	void run();
 	/// @brief 
@@ -25,6 +29,7 @@ public:
 private:
 	const char* PROGRAM_NAME = "iron--";
 	Renderer renderer;
+	SceneManager scene;
 
 	struct FrameSample {
 		std::chrono::steady_clock::time_point timestamp;
@@ -50,6 +55,9 @@ private:
 	double frameTimeSum = 0.0;
 
 	bool keys[GLFW_KEY_LAST + 1] = { false };
+	UserInput userIn{
+		keys
+	};
 
 	void mainLoop();
 
