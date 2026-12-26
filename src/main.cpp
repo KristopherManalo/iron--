@@ -6,6 +6,7 @@
 int main() {
 	Application app;
 	try {
+		app.init();
 		app.run();
 	}
 	catch (const std::exception& e) {

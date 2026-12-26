@@ -5,15 +5,20 @@
 #include "renderer/Renderer.h"
 #include "types/UserInput.h"
 #include "scene/SceneManager.h"
+#include <vector>
+#include <scene/Scene.h>
+#include <array>
 
 /// @brief Application entry point
 class Application {
 public:
 	Application();
 
-	/// @brief Runs program
+	/// @brief Initializes resources.
+	void init();
+	/// @brief Runs program.
 	void run();
-	/// @brief 
+	/// @brief Cleans up any resources;
 	void cleanup();
 
 	/// @brief Sets window icon.
@@ -29,7 +34,9 @@ public:
 private:
 	const char* PROGRAM_NAME = "iron--";
 	Renderer renderer;
-	SceneManager scene;
+	SceneManager currScene;
+
+	std::vector<Scene> scenes;
 
 	struct FrameSample {
 		std::chrono::steady_clock::time_point timestamp;

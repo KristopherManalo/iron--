@@ -17,10 +17,10 @@
 #include <cstdint>
 
 Application::Application() 
-    : scene(userIn, renderer) {
+    : currScene(userIn, renderer) {
 }
 
-void Application::run() {
+void Application::init() {
 #ifndef NDEBUG
     std::cout << "Hello world\n";
 #endif
@@ -42,6 +42,9 @@ void Application::run() {
     renderer.setMoveCallback([this](int xpos, int ypos) {
         handleMove(xpos, ypos);
     });
+}
+
+void Application::run() {
 
     mainLoop();
 
@@ -49,6 +52,9 @@ void Application::run() {
 }
 
 void Application::cleanup() {
+    for (auto& scene : scenes) {
+        scene.~Scene();
+    }
     renderer.cleanup();
 }
 
