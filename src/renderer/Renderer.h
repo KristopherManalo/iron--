@@ -33,6 +33,8 @@
 #include <types/SpriteSheet.h>
 #include <types/SpriteInstance.h>
 #include <span>
+#include <types/SceneSheet.h>
+#include <optional>
 
 enum WindowMode {
     windowed,
@@ -112,8 +114,17 @@ public:
     uint32_t loadSpriteSheet(
         std::string path,
         std::vector<SpriteUV> atlasSprites,
-        RenderSpace space = RenderSpace::World,
+        //RenderSpace space = RenderSpace::World,
         uint32_t maxInstances = 252
+    );
+
+    /// @brief Creates collection to add sprites.
+    /// @param sheetIndex Sheet to bind collection to.
+    /// @param space Rendering space of collection.
+    /// @return Index of container if valid, else std::nullopt.
+    std::optional<uint32_t> addInstanceCollection(
+        uint32_t sheetIndex,
+        RenderSpace space
     );
 
     /// @brief Adds instance to sprite renderer's
@@ -123,6 +134,7 @@ public:
     /// @return {sheet index, sprite index} of sprite instance.
     SpriteID addSprite(
         uint32_t sheetID,
+        uint32_t instanceIndex,
         SpriteInstance instance
     );
     
@@ -130,7 +142,8 @@ public:
     /// @param toDraw SpriteSheets to draw
     /// @param clearColor Background color
     void drawFrame(
-        std::span<const uint32_t> toDraw,
+        //std::span<const uint32_t> toDraw,
+        std::span<const SceneSheet> toDraw,
         glm::vec4 clearColor = DEFAULT_CLEAR_COLOR
     );
 
@@ -287,7 +300,7 @@ private:
     );
 
     void recordCommandBuffer(
-        std::span<const uint32_t> toDraw,
+        std::span<const SceneSheet> toDraw,
         VkCommandBuffer commandBuffer,
         uint32_t imageIndex,
         glm::vec4 clearColor,

@@ -49,7 +49,7 @@ void DebugOverlay::loadFont(
 	uint32_t sheetIndex = renderer.loadSpriteSheet(
 		path, 
 		sprites,
-		RenderSpace::Screen,
+		//RenderSpace::Screen,
 		100000
 	);
 
@@ -62,6 +62,12 @@ void DebugOverlay::loadFont(
 		sheetIndex,
 		sprites
 	);
+
+	overlayInstanceIndex 
+		= *renderer.addInstanceCollection(
+			sheetIndex, 
+			RenderSpace::Screen
+		);
 }
 
 void DebugOverlay::cleanup() {
@@ -200,12 +206,12 @@ void DebugOverlay::draw() {
 		}
 		else {
 			glyphIDs.push_back(
-				renderer.addSprite(sheetIndex, instances[i])
+				renderer.addSprite(sheetIndex, 0, instances[i])
 			);
 		}
 	}
 	while (glyphIDs.size() > instances.size()) {
-		renderer.deleteSprite(glyphIDs.back());
+		renderer.removeSprite(glyphIDs.back());
 		glyphIDs.pop_back();
 	}
 
@@ -223,7 +229,7 @@ void DebugOverlay::draw() {
 
 void DebugOverlay::clear() {
 	for (auto glyph : glyphIDs) {
-		renderer.deleteSprite(glyph);
+		renderer.removeSprite(glyph);
 	}
 	glyphIDs.clear();
 }

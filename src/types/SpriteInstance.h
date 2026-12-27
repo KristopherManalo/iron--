@@ -6,14 +6,23 @@
 #include <cstdint>
 #include <glm/fwd.hpp>
 #include <vulkan/vulkan_core.h>
+#include <vector>
+#include <unordered_map>
 
 /// @brief Defines the sheet and index
 /// sprite instance identifies as
 struct SpriteID {
 	uint32_t sheetIndex;
+	uint32_t instanceIndex;
 	uint32_t sheetID;
 };
 
+enum class RenderSpace {
+	World,
+	Screen
+};
+
+/// @brief Defines an instance of a sprite in a sprite sheet.
 struct SpriteInstance {
 	glm::vec3 position;
 	glm::vec2 scale;
@@ -72,3 +81,13 @@ struct SpriteInstance {
 
 	bool operator==(const SpriteInstance&) const = default;
 };
+
+struct SpriteInstances {
+	std::vector<SpriteInstance> instances;
+	// <K, V>
+	// K: SpriteID
+	// V: spritesInstances array true location
+	std::unordered_map<uint32_t, uint32_t> locations;
+	RenderSpace space = RenderSpace::World;
+};
+

@@ -22,6 +22,7 @@
 #include <types/SpriteUV.h>
 #include <iostream>
 #include <span>
+#include <types/SceneSheet.h>
 
 SpriteRenderer::SpriteRenderer(
 	VkContext& ctxt,
@@ -146,205 +147,219 @@ void SpriteRenderer::draw(
 	for (size_t sheetIndex = 0;
 		sheetIndex < spriteSheets.size();
 		++sheetIndex) {
-		
-		if (spriteSheets[sheetIndex]->getRenderSpace()
-			!= RenderSpace::World) continue;
-		auto batch = spriteSheets[sheetIndex]->getSprites();
 
-		// if sheet has no sprites
-		if (batch->empty()) {
-			continue;
+		for (size_t instanceIndex = 0;
+			instanceIndex
+                < spriteSheets[sheetIndex]->getInstanceCollectionSize();
+			++instanceIndex) {
+
+            if (spriteSheets[sheetIndex]->getRenderSpace(instanceIndex)
+                != RenderSpace::World) continue;
+            auto batch = spriteSheets[sheetIndex]->getSprites(instanceIndex);
+
+            // if sheet has no sprites
+            if (batch->instances.empty()) {
+                continue;
+            }
+
+            // Bind the sheet's descriptor set for current frame
+            VkDescriptorSet descriptorSet =
+                descriptorSets[sheetIndex][currentFrame];
+
+            vkCmdBindDescriptorSets(
+                commandBuffer,
+                VK_PIPELINE_BIND_POINT_GRAPHICS,
+                pipelineLayout,
+                0,
+                1,
+                &descriptorSet,
+                0,
+                nullptr
+            );
+
+            // Bind this sheet's instance buffer.
+            vertexBuffers[1] =
+                instanceBuffers[sheetIndex][instanceIndex][currentFrame]->get();
+
+            vkCmdBindVertexBuffers(
+                commandBuffer,
+                0,
+                2,
+                vertexBuffers,
+                offsets
+            );
+
+            vkCmdBindIndexBuffer(
+                commandBuffer,
+                indexBuffer->get(),
+                0,
+                VK_INDEX_TYPE_UINT16
+            );
+
+            vkCmdDrawIndexed(
+                commandBuffer,
+                indexCount,
+                static_cast<uint32_t>(batch->instances.size()),
+                0,
+                0,
+                0
+            );
 		}
-
-		// Bind the sheet's descriptor set for current frame
-		VkDescriptorSet descriptorSet =
-			descriptorSets[sheetIndex][currentFrame];
-
-		vkCmdBindDescriptorSets(
-			commandBuffer,
-			VK_PIPELINE_BIND_POINT_GRAPHICS,
-			pipelineLayout,
-			0,
-			1,
-			&descriptorSet,
-			0,
-			nullptr
-		);
-
-		// Bind this sheet's instance buffer.
-		vertexBuffers[1] =
-			instanceBuffers[sheetIndex][currentFrame]->get();
-
-		vkCmdBindVertexBuffers(
-			commandBuffer,
-			0,
-			2,
-			vertexBuffers,
-			offsets
-		);
-
-		vkCmdBindIndexBuffer(
-			commandBuffer,
-			indexBuffer->get(),
-			0,
-			VK_INDEX_TYPE_UINT16
-		);
-
-		vkCmdDrawIndexed(
-			commandBuffer,
-			indexCount,
-			static_cast<uint32_t>(batch->size()),
-			0,
-			0,
-			0
-		);
 	}
 }
 
 void SpriteRenderer::draw(
 	VkCommandBuffer commandBuffer,
 	uint32_t currentFrame,
-	std::span<const uint32_t> sheetIndcies
+	std::span<const SceneSheet> toDraw 
 ) {
 	drawInit();
-	for (const uint32_t sheetIndex : sheetIndcies) {
-		if (sheetIndex >= spriteSheets.size()) return;
-		auto batch = spriteSheets[sheetIndex]->getSprites();
-		if (batch->empty()) {
-			continue;
+	for (auto it = toDraw.begin(); it != toDraw.end(); ++it) {
+		uint32_t sheetIndex = it->sheetIndex;
+		for (auto instanceIndex : it->collections) {
+            if (sheetIndex >= spriteSheets.size()) return;
+            auto batch 
+				= spriteSheets[sheetIndex]->getSprites(instanceIndex);
+            if (batch->instances.empty()) {
+                continue;
+            }
+            // Bind the sheet's descriptor set for current frame
+            VkDescriptorSet descriptorSet =
+                descriptorSets[sheetIndex][currentFrame];
+
+            vkCmdBindDescriptorSets(
+                commandBuffer,
+                VK_PIPELINE_BIND_POINT_GRAPHICS,
+                pipelineLayout,
+                0,
+                1,
+                &descriptorSet,
+                0,
+                nullptr
+            );
+
+            // Bind this sheet's instance buffer.
+            vertexBuffers[1] =
+                instanceBuffers[sheetIndex][instanceIndex][currentFrame]->get();
+
+            vkCmdBindVertexBuffers(
+                commandBuffer,
+                0,
+                2,
+                vertexBuffers,
+                offsets
+            );
+
+            vkCmdBindIndexBuffer(
+                commandBuffer,
+                indexBuffer->get(),
+                0,
+                VK_INDEX_TYPE_UINT16
+            );
+
+            vkCmdDrawIndexed(
+                commandBuffer,
+                indexCount,
+                static_cast<uint32_t>(batch->instances.size()),
+                0,
+                0,
+                0
+            );
 		}
-        // Bind the sheet's descriptor set for current frame
-        VkDescriptorSet descriptorSet =
-            descriptorSets[sheetIndex][currentFrame];
-
-        vkCmdBindDescriptorSets(
-            commandBuffer,
-            VK_PIPELINE_BIND_POINT_GRAPHICS,
-            pipelineLayout,
-            0,
-            1,
-            &descriptorSet,
-            0,
-            nullptr
-        );
-
-        // Bind this sheet's instance buffer.
-        vertexBuffers[1] =
-            instanceBuffers[sheetIndex][currentFrame]->get();
-
-        vkCmdBindVertexBuffers(
-            commandBuffer,
-            0,
-            2,
-            vertexBuffers,
-            offsets
-        );
-
-        vkCmdBindIndexBuffer(
-            commandBuffer,
-            indexBuffer->get(),
-            0,
-            VK_INDEX_TYPE_UINT16
-        );
-
-        vkCmdDrawIndexed(
-            commandBuffer,
-            indexCount,
-            static_cast<uint32_t>(batch->size()),
-            0,
-            0,
-            0
-        );
 	}
 }
 
 void SpriteRenderer::drawScreenSpace(
 	VkCommandBuffer commandBuffer,
 	uint32_t currentFrame,
-	uint32_t sheetIndex
+	//uint32_t sheetIndex
+	std::span<const uint32_t> sheetIndices,
+	std::span<const uint32_t> instanceIndices
 ) {
-	if (sheetIndex >= spriteSheets.size()) return;
+	for (const uint32_t sheetIndex : sheetIndices) {
+		for (const uint32_t instanceIndex : instanceIndices) {
+            if (sheetIndex >= spriteSheets.size()) return;
+            auto batch 
+				= spriteSheets[sheetIndex]->getSprites(instanceIndex);
+			if (batch->space != RenderSpace::Screen) {
+                throw std::runtime_error("Attempting to draw a non-screen sprite");
+			}
+            if (batch->instances.empty()) {
+                return;
+            }
 
-	if (spriteSheets[sheetIndex]->getRenderSpace()
-		!= RenderSpace::Screen) {
-		throw std::runtime_error("Attempting to draw a non-screen sprite");
+            VkViewport viewport{
+            .x = 0.0f,
+            .y = 0.0f,
+            .width = static_cast<float>(ctxt.getSwapChainExtent().width),
+            .height = static_cast<float>(ctxt.getSwapChainExtent().height),
+            .minDepth = 0.0f,
+            .maxDepth = 1.0f
+            };
+
+            VkRect2D scissor{
+                .offset = { 0, 0 },
+                .extent = ctxt.getSwapChainExtent()
+            };
+
+            vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+            vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+
+            vkCmdBindPipeline(
+                commandBuffer,
+                VK_PIPELINE_BIND_POINT_GRAPHICS,
+                screenSpacePipeline
+            );
+
+            vkCmdBindDescriptorSets(
+                commandBuffer,
+                VK_PIPELINE_BIND_POINT_GRAPHICS,
+                pipelineLayout,
+                0,
+                1,
+                &screenSpaceDescriptorSets[sheetIndex][currentFrame],
+                0,
+                nullptr
+            );
+
+            VkDeviceSize offsets[] = { 0, 0 };
+
+            VkBuffer buffers[] = {
+                vertexBuffer->get(),
+                instanceBuffers[sheetIndex][instanceIndex][currentFrame]->get()
+            };
+
+            vkCmdBindVertexBuffers(
+                commandBuffer,
+                0,
+                2,
+                buffers,
+                offsets
+            );
+
+            vkCmdBindIndexBuffer(
+                commandBuffer,
+                indexBuffer->get(),
+                0,
+                VK_INDEX_TYPE_UINT16
+            );
+
+            vkCmdDrawIndexed(
+                commandBuffer,
+                indexCount,
+                static_cast<uint32_t>(batch->instances.size()),
+                0,
+                0,
+                0
+            );
+		}
 	}
-
-    auto batch = spriteSheets[sheetIndex]->getSprites();
-    if (batch->empty()) {
-        return;
-    }
-
-	VkViewport viewport{
-	.x = 0.0f,
-	.y = 0.0f,
-	.width = static_cast<float>(ctxt.getSwapChainExtent().width),
-	.height = static_cast<float>(ctxt.getSwapChainExtent().height),
-	.minDepth = 0.0f,
-	.maxDepth = 1.0f
-	};
-
-	VkRect2D scissor{
-		.offset = { 0, 0 },
-		.extent = ctxt.getSwapChainExtent()
-	};
-
-	vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
-	vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
-
-	vkCmdBindPipeline(
-		commandBuffer,
-		VK_PIPELINE_BIND_POINT_GRAPHICS,
-		screenSpacePipeline
-	);
-
-	vkCmdBindDescriptorSets(
-		commandBuffer,
-		VK_PIPELINE_BIND_POINT_GRAPHICS,
-		pipelineLayout,
-		0,
-		1,
-		&screenSpaceDescriptorSets[sheetIndex][currentFrame],
-		0,
-		nullptr
-	);
-
-	VkDeviceSize offsets[] = { 0, 0 };
-
-	VkBuffer buffers[] = {
-		vertexBuffer->get(),
-		instanceBuffers[sheetIndex][currentFrame]->get()
-	};
-
-	vkCmdBindVertexBuffers(
-		commandBuffer,
-		0,
-		2,
-		buffers,
-		offsets
-	);
-
-	vkCmdBindIndexBuffer(
-		commandBuffer,
-		indexBuffer->get(),
-		0,
-		VK_INDEX_TYPE_UINT16
-	);
-
-	vkCmdDrawIndexed(
-		commandBuffer,
-		indexCount,
-		static_cast<uint32_t>(batch->size()),
-		0,
-		0,
-		0
-	);
 }
 
 uint32_t SpriteRenderer::loadSpriteSheet(
 	const std::string& texturePath,
 	const std::vector<SpriteUV>& sprites,
-	RenderSpace space,
+	//RenderSpace space,
 	uint32_t maxInstances
 ) {
 	spriteSheets.push_back(
@@ -352,19 +367,44 @@ uint32_t SpriteRenderer::loadSpriteSheet(
 			ctxt,
 			texturePath,
 			sprites,
-			space,
+			//space,
 			maxInstances
 		)
 	);
-	std::array<bool, VkContext::MAX_FRAMES_IN_FLIGHT> dirtyFrames{};
-	dirtyFrames.fill(true);
-	dirty.push_back(
-		dirtyFrames
-	);
+	//std::array<bool, VkContext::MAX_FRAMES_IN_FLIGHT> dirtyFrames{};
+	//FrameDirtyFlags dirtyFrames{};
+	//dirtyFrames.fill(true);
+	//dirty.push_back(
+	//	dirtyFrames
+	//);
+	dirty.push_back(std::vector<FrameDirtyFlags>());
 	if (inited) {
 		reinitialize();
 	}
 	return static_cast<uint32_t>(spriteSheets.size() - 1);
+}
+
+const std::optional<uint32_t> SpriteRenderer::addInstanceCollection(
+	const uint32_t sheetIndex,
+	RenderSpace space
+) {
+	if (sheetIndex >= spriteSheets.size()) {
+		return std::nullopt;
+	}
+	auto collectionIndex
+		= spriteSheets[sheetIndex]->addInstanceCollection(space);
+	FrameDirtyFlags frameDirty{};
+	frameDirty.fill(true);
+	dirty[sheetIndex].push_back(
+		frameDirty
+	);
+
+
+	if (inited) {
+		createInstanceBuffers(sheetIndex);
+	}
+
+	return collectionIndex;
 }
 
 //uint32_t SpriteRenderer::addSpriteSheet(
@@ -377,31 +417,33 @@ uint32_t SpriteRenderer::loadSpriteSheet(
 
 SpriteID SpriteRenderer::addSprite(
 	uint32_t sheetIndex,
+	uint32_t instancesIndex,
 	const SpriteInstance& instance
 ) {
 	uint32_t spriteLocation 
-		= spriteSheets[sheetIndex]->addSprite(instance);
+		= spriteSheets[sheetIndex]->addSprite(instancesIndex, instance);
 
-	for (auto& frameDirty : dirty[sheetIndex]) {
+	for (auto& frameDirty : dirty[sheetIndex][instancesIndex]) {
 		frameDirty = true;
 	}
 
 	return SpriteID{ 
 		sheetIndex,
+		instancesIndex,
 		static_cast<uint32_t>(spriteLocation)
 	};
 }
 
-bool SpriteRenderer::deleteSprite(
+bool SpriteRenderer::removeSprite(
 	SpriteID id
 ) {
 	if (id.sheetIndex >= spriteSheets.size()) {
 		return false;
 	}
-	if (!spriteSheets[id.sheetIndex]->deleteSprite(id.sheetID)) {
+	if (!spriteSheets[id.sheetIndex]->removeSprite(id.instanceIndex, id.sheetID)) {
 		return false;
 	}
-	dirty[id.sheetIndex].fill(true);
+	dirty[id.sheetIndex][id.instanceIndex].fill(true);
 	return true;
 }
 
@@ -411,6 +453,7 @@ SpriteInstance* SpriteRenderer::getSprite(SpriteID id) {
 	}
 
 	auto location = spriteSheets[id.sheetIndex]->getSpriteLocation(
+		id.instanceIndex,
 		id.sheetID
 	);
 
@@ -418,31 +461,44 @@ SpriteInstance* SpriteRenderer::getSprite(SpriteID id) {
 		return nullptr;
 	}
 
-	dirty[id.sheetIndex].fill(true);
+	dirty[id.sheetIndex][id.instanceIndex].fill(true);
 
-	auto batch = spriteSheets[id.sheetIndex]->getSprites();
+	//auto batch = spriteSheets[id.sheetIndex]->getSprites();
+	auto batch = spriteSheets[id.sheetIndex]->getSprites(id.instanceIndex);
 
-	return (&batch->at(*location));
+	return (&batch->instances.at(*location));
 }
 
 std::optional<uint32_t> SpriteRenderer::getBatchAmount(
-	uint32_t sheetIndex
+	uint32_t sheetIndex,
+	uint32_t instanceIndex
 ) const {
 	if (sheetIndex >= spriteSheets.size()) {
 		return std::nullopt;
 	}
+	if (instanceIndex 
+		>= spriteSheets[sheetIndex]->getInstanceCollectionSize()
+    ) {
+		return std::nullopt;
+	}
 	return static_cast<uint32_t>(
-		spriteSheets[sheetIndex]->getInstanceCount()
+		spriteSheets[sheetIndex]->getInstanceCount(instanceIndex)
 	);
 }
 
-const std::vector<SpriteInstance>* SpriteRenderer::getBatch(
-	uint32_t sheetIndex
+const SpriteInstances* SpriteRenderer::getBatch(
+	uint32_t sheetIndex,
+	uint32_t instanceIndex
 ) const {
 	if (sheetIndex >= spriteSheets.size()) {
 		return nullptr;
 	}
-	return spriteSheets[sheetIndex]->getSprites();
+	if (instanceIndex 
+		>= spriteSheets[sheetIndex]->getInstanceCollectionSize()
+    ) {
+		return nullptr;
+	}
+	return spriteSheets[sheetIndex]->getSprites(instanceIndex);
 }
 
 void SpriteRenderer::createPipelineLayout() {
@@ -1379,27 +1435,63 @@ void SpriteRenderer::createInstanceBuffer(
 
 void SpriteRenderer::createInstanceBuffers() {
 	instanceBuffers.resize(spriteSheets.size());
-	dirty.resize(
-		spriteSheets.size(),
-		std::array<bool, 
-		static_cast<uint32_t>(VkContext::MAX_FRAMES_IN_FLIGHT)>{}
-	);
+	//dirty.resize(
+	//	spriteSheets.size(),
+	//	std::array<bool, 
+	//	static_cast<uint32_t>(VkContext::MAX_FRAMES_IN_FLIGHT)>{}
+	//);
+	dirty.resize(spriteSheets.size());
+	for (size_t sheet = 0; sheet < spriteSheets.size(); ++sheet) {
+		dirty[sheet].resize(
+			spriteSheets[sheet]->getInstanceCollectionSize()
+		);
+		for (auto& frameDirty : dirty[sheet]) {
+			frameDirty.fill(false);
+		}
+	}
+
 
 	for (size_t sheet = 0; sheet < spriteSheets.size(); ++sheet) {
-		for (size_t frame = 0;
-			frame < VkContext::MAX_FRAMES_IN_FLIGHT;
-			++frame) {
+		instanceBuffers[sheet].resize(
+			spriteSheets[sheet]->getInstanceCollectionSize()
+		);
+		for (size_t instanceIndex = 0;
+            instanceIndex < spriteSheets[sheet]->getInstanceCollectionSize();
+            ++instanceIndex
+			) {
+            for (size_t frame = 0;
+                frame < VkContext::MAX_FRAMES_IN_FLIGHT;
+                ++frame) {
 
-			instanceBuffers[sheet][frame] =
-				std::make_unique<Buffer>(
-					ctxt,
-					spriteSheets[sheet]->getMaxInstances() 
-						* sizeof(SpriteInstance),
-					VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-					VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-					VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
-				);
+                instanceBuffers[sheet][instanceIndex][frame] =
+                    std::make_unique<Buffer>(
+                        ctxt,
+                        spriteSheets[sheet]->getMaxInstances() 
+                            * sizeof(SpriteInstance),
+                        VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+                            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                            VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
+                    );
+            }
 		}
+	}
+}
+
+void SpriteRenderer::createInstanceBuffers(uint32_t sheetIndex) {
+	auto& sheetBuffers = instanceBuffers[sheetIndex];
+	sheetBuffers.emplace_back();
+
+	for (size_t frame = 0;
+		frame < VkContext::MAX_FRAMES_IN_FLIGHT;
+		++frame) {
+		sheetBuffers.back()[frame] = std::make_unique<Buffer>(
+			ctxt,
+			spriteSheets[sheetIndex]->getMaxInstances()
+			* sizeof(SpriteInstance),
+			VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+			VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+			VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
+		);
 	}
 }
 
@@ -1407,24 +1499,29 @@ void SpriteRenderer::updateInstanceBuffers(
 	uint32_t currentFrame
 ) {
 	for (size_t i = 0; i < spriteSheets.size(); ++i) {
-		if (!dirty[i][currentFrame]) continue;
+		for (size_t j = 0; 
+			j < spriteSheets[i]->getInstanceCollectionSize(); 
+			++j
+			) {
 
-		auto batch = spriteSheets[i]->getSprites();
+            if (!dirty[i][j][currentFrame]) continue;
 
-		if (batch->empty()) {
-			dirty[i][currentFrame] = false;
-			continue;
+            auto batch = spriteSheets[i]->getSprites(j);
+
+			if (batch->instances.empty()) {
+                dirty[i][j][currentFrame] = false;
+                continue;
+            }
+
+
+            instanceBuffers[i][j][currentFrame]->write(
+                batch->instances.data(),
+                batch->instances.size() * sizeof(SpriteInstance),
+                0
+            );
+
+            dirty[i][j][currentFrame] = false;
 		}
-
-
-		instanceBuffers[i][currentFrame]->write(
-			batch->data(),
-			batch->size() * sizeof(SpriteInstance),
-			0
-		);
-
-		dirty[i][currentFrame] = false;
 	}
-
 }
 

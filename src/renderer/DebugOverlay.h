@@ -86,6 +86,8 @@ private:
 	std::vector<SpriteID> glyphIDs;
 	std::vector<SpriteInstance> instances;
 
+	uint32_t overlayInstanceIndex;
+
 	float leftMargin = 20.0f;
 	float rightMargin = 20.0f;
 	float rowHeight = DEBUG_CHAR_WIDTH + DEBUG_LINE_PADDING;
