@@ -28,13 +28,15 @@ find_package(Vulkan REQUIRED)
 add_library(imm_core STATIC
     src/scene/Scene.h
     src/scene/Scene.cpp
-    
+
+    src/scene/subscene/WorldScene.h
     
     src/scene/Camera.h
     src/scene/Camera.cpp
 
     src/misc/stb_image.cpp
 
+    src/types/UserInput.h
 )
 
 target_include_directories(imm_core PUBLIC
@@ -44,6 +46,7 @@ target_include_directories(imm_core PUBLIC
 
 target_link_libraries(imm_core PUBLIC
     glm
+    glfw
 )
 
 # ------------------------------------------------------
@@ -83,6 +86,9 @@ add_library(imm_graphics STATIC
     src/types/CameraUBO.h
     src/types/BitmapFont.h
     src/types/BitmapFont.cpp
+    
+    src/scene/SceneManager.h
+    src/scene/SceneManager.cpp
 )
 
 target_include_directories(imm_graphics PUBLIC

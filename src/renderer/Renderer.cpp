@@ -58,30 +58,7 @@ void Renderer::initialize(
 #ifdef INCLUDE_LEGACY_TRIANGLE
 	triangleRenderer.initialize();
 #endif
-	const std::vector<SpriteUV> atlasSprites = {
-	{ { 0.02f, 0.02f },{ 0.48f, 0.48f } },
-	{ { 0.52f, 0.02f },{ 0.98f, 0.48f } },
-	{ { 0.02f, 0.52f },{ 0.48f, 0.98f } },
-	{ { 0.52f, 0.52f },{ 0.98f, 0.98f } }
-	};
 
-
-	uint32_t temp_sheet = 
-		spriteRenderer.loadSpriteSheet(
-			"assets/sprites/test.png",
-			atlasSprites,
-			RenderSpace::World,
-			1000000
-		);
-	const std::vector<SpriteUV> mamboUV = { 
-		{ { 0.0f, 0.0f },{ 1.0f, 1.0f } }
-	};
-	uint32_t mambo =
-		spriteRenderer.loadSpriteSheet(
-			"assets/mambo.png",
-			mamboUV,
-			RenderSpace::World
-		);
 	constexpr char raw[] =
 		"ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 		"abcdefghijklmnopqrstuvwxyz"
@@ -96,10 +73,35 @@ void Renderer::initialize(
 		generateGridUVs(444, 274, 32, 32, 1, 1),
 		alphabet
 	);
+
+	const std::vector<SpriteUV> atlasSprites = {
+	{ { 0.02f, 0.02f },{ 0.48f, 0.48f } },
+	{ { 0.52f, 0.02f },{ 0.98f, 0.48f } },
+	{ { 0.02f, 0.52f },{ 0.48f, 0.98f } },
+	{ { 0.52f, 0.52f },{ 0.98f, 0.98f } }
+	};
+
+	uint32_t temp_sheet = 
+		spriteRenderer.loadSpriteSheet(
+			"assets/sprites/test.png",
+			atlasSprites,
+			RenderSpace::World,
+			1000000
+		);
 	spriteRenderer.initialize(
 		uniformBuffers,
 		screenSpaceUniformBuffers
 	);
+
+	const std::vector<SpriteUV> mamboUV = { 
+		{ { 0.0f, 0.0f },{ 1.0f, 1.0f } }
+	};
+	uint32_t mambo =
+		spriteRenderer.loadSpriteSheet(
+			"assets/mambo.png",
+			mamboUV,
+			RenderSpace::World
+        );
 
 	std::vector<SpriteInstance> instances;
 	constexpr uint32_t columns = 1000;
@@ -114,8 +116,6 @@ void Renderer::initialize(
 		{ 1.0f, 0.5f, 1.0f, 1.0f }, // Purple
 		{ 0.5f, 1.0f, 1.0f, 1.0f }, // Cyan
 	};
-
-	//instances.reserve(columns * rows);
 
 	for (uint32_t y = 0; y < rows; ++y) {
 		for (uint32_t x = 0; x < columns; ++x) {
@@ -163,6 +163,30 @@ void Renderer::cleanup() {
 	renderPassManager.cleanup();
 	ctxt.cleanup();
 	cleanupWindow();
+}
+
+uint32_t Renderer::loadSpriteSheet(
+	std::string path,
+	std::vector<SpriteUV> atlasSprites,
+	RenderSpace space,
+	uint32_t maxInstances
+) {
+	return spriteRenderer.loadSpriteSheet(
+		path,
+		atlasSprites,
+		space,
+		maxInstances
+	);
+}
+
+SpriteID Renderer::addSprite(
+	uint32_t sheetID,
+	SpriteInstance instance 
+) {
+	return spriteRenderer.addSprite(
+		sheetID,
+		instance
+	);
 }
 
 void Renderer::recreateSwapChain() {
@@ -337,6 +361,7 @@ void Renderer::cleanupFramebuffers() {
 }
 
 void Renderer::drawFrame(
+	std::span<const uint32_t> toDraw,
 	glm::vec4 clearColor
 ) {
 	VkDevice device = ctxt.getDevice();
@@ -434,6 +459,7 @@ void Renderer::drawFrame(
 	start = Clock::now();
 	// Record rendering commands
 	recordCommandBuffer(
+		toDraw,
 		commandBuffer, 
 		imageIndex,
 		clearColor,
@@ -581,6 +607,7 @@ void Renderer::setViewportScissor(
 }
 
 void Renderer::recordCommandBuffer(
+    std::span<const uint32_t> toDraw,
 	VkCommandBuffer commandBuffer,
 	uint32_t imageIndex,
 	glm::vec4 clearColor,
@@ -645,7 +672,7 @@ void Renderer::recordCommandBuffer(
 	spriteRenderer.draw(
 		commandBuffer, 
 		currentFrame,
-		std::span<const uint32_t>({0, 1, 2})
+		toDraw
 	);
 	spriteRenderer.drawScreenSpace(
 		commandBuffer,

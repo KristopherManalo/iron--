@@ -5,6 +5,7 @@
 #include <optional>
 #include <vector>
 #include <string>
+#include <vulkan/vulkan_core.h>
 //#include <Renderer/Sprite.hpp>
 
 struct FrameData {
