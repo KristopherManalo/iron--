@@ -15,6 +15,15 @@
 #include <vulkan/vk_enum_string_helper.h>
 #include "scene/SceneManager.h"
 #include <cstdint>
+#include <array>
+#include <cmath>
+#include <ratio>
+#include <renderer/Renderer.h>
+#include <vulkan/vulkan_core.h>
+#include <types/SceneSheet.h>
+#include <vector>
+#include <types/SpriteInstance.h>
+#include <optional>
 
 Application::Application() 
     : currScene(userIn, renderer) {
@@ -45,7 +54,6 @@ void Application::init() {
 }
 
 void Application::run() {
-
     mainLoop();
 
     cleanup();
@@ -103,14 +111,10 @@ void Application::recordFrame(float frameTime) {
         frameTimeSum -= frameTimes[oldestIndex].frameTime;
         sampleCount--;
     }
-    //sampleCount = std::min(sampleCount + 1, SAMPLE_COUNT);
     if (sampleCount == SAMPLE_COUNT) {
         frameTimeSum -= frameTimes[sampleIndex].frameTime;
         sampleCount--;
     }
-    //else {
-    //    sampleCount++;
-    //}
     frameTimes[sampleIndex] = { 
         .timestamp = now, 
         .frameTime = frameTime,
@@ -160,6 +164,112 @@ void Application::mainLoop() {
 
     float elapsedTime = 0.0f;
 
+    const std::string testPath = "assets/sprites/test.png";
+	const std::vector<SpriteUV> atlasSprites = {
+        { { 0.02f, 0.02f },{ 0.48f, 0.48f } },
+        { { 0.52f, 0.02f },{ 0.98f, 0.48f } },
+        { { 0.02f, 0.52f },{ 0.48f, 0.98f } },
+        { { 0.52f, 0.52f },{ 0.98f, 0.98f } }
+	};
+    uint32_t testSheetIndex = renderer.loadSpriteSheet(
+        testPath,
+        atlasSprites,
+        1'000'000
+    );
+    std::optional<uint32_t> testInstance1 = renderer.addInstanceCollection(
+        testSheetIndex,
+        RenderSpace::World
+    );
+    std::optional<uint32_t> testInstance2 = renderer.addInstanceCollection(
+        testSheetIndex,
+        RenderSpace::World
+    );
+
+    const std::string mamboPath = "assets/mambo.png";
+	const std::vector<SpriteUV> mamboUV = { 
+		{ { 0.0f, 0.0f },{ 1.0f, 1.0f } }
+	};
+    uint32_t mamboIndex = renderer.loadSpriteSheet(
+        mamboPath,
+        mamboUV
+    );
+    std::optional<uint32_t> mamboInstance1 = renderer.addInstanceCollection(
+        mamboIndex,
+        RenderSpace::World
+    );
+	constexpr uint32_t columns = 10;
+	constexpr uint32_t rows = 10;
+	constexpr float spacing = 0.5f;
+
+	const std::vector<glm::vec4> tints = {
+		{ 1.0f, 0.5f, 0.5f, 1.0f }, // Pink
+		{ 0.5f, 1.0f, 0.5f, 1.0f }, // Green
+		{ 0.5f, 0.5f, 1.0f, 1.0f }, // Blue
+		{ 1.0f, 1.0f, 0.5f, 1.0f }, // Yellow
+		{ 1.0f, 0.5f, 1.0f, 1.0f }, // Purple
+		{ 0.5f, 1.0f, 1.0f, 1.0f }, // Cyan
+	};
+
+	for (uint32_t y = 0; y < rows; ++y) {
+		for (uint32_t x = 0; x < columns; ++x) {
+			uint32_t index = y * columns + x;
+
+			glm::vec4 tint = index < 4
+				? glm::vec4(1.0f)
+				: tints[(static_cast<unsigned long long>(index) - 4) % tints.size()];
+
+			renderer.addSprite(
+				testSheetIndex,
+				*testInstance1,
+				{
+					{ 4.0f + x * spacing, 1.0f + y * spacing, 0.5f },
+					{ 0.5f, 0.5f },
+					0.0f,
+					tint,
+					index % 4
+				}
+			);
+		}
+	}
+	for (uint32_t y = 0; y < rows; ++y) {
+		for (uint32_t x = 0; x < columns; ++x) {
+			uint32_t index = y * columns + x;
+
+			glm::vec4 tint = index < 4
+				? glm::vec4(1.0f)
+				: tints[(static_cast<unsigned long long>(index) - 4) % tints.size()];
+
+			renderer.addSprite(
+				testSheetIndex,
+				*testInstance2,
+				{
+					{ 10.0f + x * spacing, 9.0f + y * spacing, 0.5f },
+					{ 0.5f, 0.5f },
+					0.0f,
+					tint,
+					index % 4
+				}
+			);
+		}
+	}
+
+    renderer.addSprite(
+        mamboIndex,
+        *mamboInstance1,
+        {
+            { 7.0f, 7.0f, 0.5 },
+            { 1.0f, 1.0f },
+            0.0f,
+            { 1.0f, 1.0f, 1.0f, 1.0f },
+            0
+        }
+    );
+    std::vector<SceneSheet> sceneSheets{
+        { testSheetIndex, { *testInstance1, *testInstance2 } },
+        //{ testSheetIndex,{ *testInstance2 } },
+        { mamboIndex, { *mamboInstance1 } }
+    };
+
     while (!renderer.shouldClose()) {
         //auto currentTime = Clock::now();
         auto currentFrame = Clock::now();
@@ -179,7 +289,7 @@ void Application::mainLoop() {
             std::cout << "WAS RESIZED :3" << std::endl;
         }
 #endif
-        renderer.drawFrame(std::array<uint32_t, 2>({ 1, 2 }));
+        renderer.drawFrame(sceneSheets);
         //renderer.drawFrame(scene.getIds());
 
         if (elapsedTime > 50.0f) {

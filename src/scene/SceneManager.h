@@ -6,6 +6,7 @@
 #include <types/UserInput.h>
 #include <renderer/Renderer.h>
 #include <span>
+#include <cstdint>
 
 struct SceneContext {
 

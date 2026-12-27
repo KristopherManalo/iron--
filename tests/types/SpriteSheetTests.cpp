@@ -21,14 +21,18 @@ namespace TypeTests {
 
 		GLFWwindow* window;
 		VkContext ctxt;
-		void SetUp() override {
-			const std::vector<SpriteUV> atlasSprites = {
-				{ { 0.025f, 0.025f },{ 0.475f, 0.475f } },
-				{ { 0.525f, 0.025f },{ 0.975f, 0.475f } },
-				{ { 0.025f, 0.525f },{ 0.475f, 0.975f } },
-				{ { 0.525f, 0.525f },{ 0.975f, 0.975f } }
-			};
+		uint32_t ic1 = -1;
+		
+		const char* PATH = "assets/sprites/test.png";
 
+        const std::vector<SpriteUV> atlasSprites = {
+            { { 0.025f, 0.025f },{ 0.475f, 0.475f } },
+            { { 0.525f, 0.025f },{ 0.975f, 0.475f } },
+            { { 0.025f, 0.525f },{ 0.475f, 0.975f } },
+            { { 0.525f, 0.525f },{ 0.975f, 0.975f } }
+        };
+
+		void SetUp() override {
 			ASSERT_TRUE(glfwInit());
 
 			glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
@@ -49,9 +53,11 @@ namespace TypeTests {
 
 			sheet = std::make_unique<SpriteSheet>(
 				ctxt,
-				"assets/sprites/test.png",
+				PATH,
 				atlasSprites
 			);
+
+            ic1 = sheet->addInstanceCollection();
 		}
 
 		void TearDown() override {
@@ -86,16 +92,17 @@ namespace TypeTests {
 				.spriteIndex = i % 4
 			};
 
-			uint32_t id = sheet->addSprite(instance);
+
+			uint32_t id = sheet->addSprite(ic1, instance);
 
 			EXPECT_EQ(id, i);
-			auto location = sheet->getSpriteLocation(id);
+			auto location = sheet->getSpriteLocation(ic1, id);
 			ASSERT_TRUE(location.has_value());
 			EXPECT_EQ(location.value(), i);
 		}
 
 		// Verify all sprites were added.
-		EXPECT_EQ(sheet->getInstanceCount(), spriteCount);
+		EXPECT_EQ(sheet->getInstanceCount(ic1), spriteCount);
 	}
 
 	TEST_F(SpriteSheetTest, removeSprite) {
@@ -114,23 +121,23 @@ namespace TypeTests {
 				.spriteIndex = i % 4
 			};
 
-			uint32_t id = sheet->addSprite(instance);
+			uint32_t id = sheet->addSprite(ic1, instance);
 
 		}
 
-		EXPECT_EQ(sheet->getInstanceCount(), 100);
-		EXPECT_EQ(sheet->getSpriteLocation(99), 99);
+		EXPECT_EQ(sheet->getInstanceCount(ic1), 100);
+		EXPECT_EQ(sheet->getSpriteLocation(ic1, 99), 99);
 
-		auto& instance = sheet->getSprite(99);
+		auto& instance = sheet->getSprite(ic1, 99);
 
-		EXPECT_TRUE(sheet->deleteSprite(0));
-		EXPECT_EQ(sheet->getInstanceCount(), 99);
+		EXPECT_TRUE(sheet->removeSprite(ic1, 0));
+		EXPECT_EQ(sheet->getInstanceCount(ic1), 99);
 
-		EXPECT_EQ(sheet->getSpriteLocation(0), std::nullopt);
+		EXPECT_EQ(sheet->getSpriteLocation(ic1, 0), std::nullopt);
 
-		EXPECT_EQ(sheet->getSpriteLocation(99), 0);
+		EXPECT_EQ(sheet->getSpriteLocation(ic1, 99), 0);
 
-		EXPECT_EQ(sheet->getSprite(99), instance);
+		EXPECT_EQ(sheet->getSprite(ic1, 99), instance);
 	}
 
 	TEST_F(SpriteSheetTest, removeMultipleSprites) {
@@ -149,30 +156,30 @@ namespace TypeTests {
 				.spriteIndex = i % 4
 			};
 
-			uint32_t id = sheet->addSprite(instance);
+			uint32_t id = sheet->addSprite(ic1, instance);
 		}
 
-		EXPECT_EQ(sheet->getInstanceCount(), spriteCount);
+		EXPECT_EQ(sheet->getInstanceCount(ic1), spriteCount);
 
-		EXPECT_TRUE(sheet->deleteSprite(99));
+		EXPECT_TRUE(sheet->removeSprite(ic1, 99));
 
-		EXPECT_TRUE(sheet->deleteSprite(67));
+		EXPECT_TRUE(sheet->removeSprite(ic1, 67));
 
-		EXPECT_TRUE(sheet->deleteSprite(25));
+		EXPECT_TRUE(sheet->removeSprite(ic1, 25));
 
-		EXPECT_EQ(sheet->getInstanceCount(), spriteCount - 3);
+		EXPECT_EQ(sheet->getInstanceCount(ic1), spriteCount - 3);
 
-		EXPECT_EQ(sheet->getSpriteLocation(99), std::nullopt);
-		EXPECT_EQ(sheet->getSpriteLocation(67), std::nullopt);
-		EXPECT_EQ(sheet->getSpriteLocation(25), std::nullopt);
+		EXPECT_EQ(sheet->getSpriteLocation(ic1, 99), std::nullopt);
+		EXPECT_EQ(sheet->getSpriteLocation(ic1, 67), std::nullopt);
+		EXPECT_EQ(sheet->getSpriteLocation(ic1, 25), std::nullopt);
 	}
 
 	TEST_F(SpriteSheetTest, deleteInvalidID) {
-		EXPECT_EQ(sheet->getInstanceCount(), 0);
+		EXPECT_EQ(sheet->getInstanceCount(ic1), 0);
 		for (int i = 0; i < sheet->getMaxInstances(); ++i) {
-			EXPECT_EQ(sheet->deleteSprite(i), false);
+			EXPECT_EQ(sheet->removeSprite(ic1, i), false);
 		}
-		EXPECT_EQ(sheet->deleteSprite(UINT32_MAX), false);
+		EXPECT_EQ(sheet->removeSprite(ic1, UINT32_MAX), false);
 
 		constexpr uint32_t spriteCount = 5;
 
@@ -185,19 +192,19 @@ namespace TypeTests {
 				.spriteIndex = i % 4
 			};
 
-			sheet->addSprite(instance);
+			sheet->addSprite(ic1, instance);
 		}
 
-		EXPECT_EQ(sheet->deleteSprite(UINT32_MAX), false);
+		EXPECT_EQ(sheet->removeSprite(ic1, UINT32_MAX), false);
 	}
 
 	TEST_F(SpriteSheetTest, findInvalidID) {
-		EXPECT_EQ(sheet->getInstanceCount(), 0);
+		EXPECT_EQ(sheet->getInstanceCount(ic1), 0);
 
 		for (int i = 0; i < sheet->getMaxInstances(); ++i) {
-			EXPECT_EQ(sheet->getSpriteLocation(i), std::nullopt);
+			EXPECT_EQ(sheet->getSpriteLocation(ic1, i), std::nullopt);
 		}
-		EXPECT_EQ(sheet->getSpriteLocation(UINT32_MAX), std::nullopt);
+		EXPECT_EQ(sheet->getSpriteLocation(ic1, UINT32_MAX), std::nullopt);
 	}
 
 	TEST_F(SpriteSheetTest, removeMiddleSprite) {
@@ -212,18 +219,18 @@ namespace TypeTests {
 				.spriteIndex = i % 4
 			};
 
-			sheet->addSprite(instance);
+			sheet->addSprite(ic1, instance);
 		}
 
-		EXPECT_TRUE(sheet->deleteSprite(1));
+		EXPECT_TRUE(sheet->removeSprite(ic1, 1));
 
-		EXPECT_EQ(sheet->getInstanceCount(), 4);
+		EXPECT_EQ(sheet->getInstanceCount(ic1), 4);
 
-		EXPECT_EQ(sheet->getSpriteLocation(0), 0);
-		EXPECT_EQ(sheet->getSpriteLocation(1), std::nullopt);
-		EXPECT_EQ(sheet->getSpriteLocation(2), 2);
-		EXPECT_EQ(sheet->getSpriteLocation(3), 3);
-		EXPECT_EQ(sheet->getSpriteLocation(4), 1);
+		EXPECT_EQ(sheet->getSpriteLocation(ic1, 0), 0);
+		EXPECT_EQ(sheet->getSpriteLocation(ic1, 1), std::nullopt);
+		EXPECT_EQ(sheet->getSpriteLocation(ic1, 2), 2);
+		EXPECT_EQ(sheet->getSpriteLocation(ic1, 3), 3);
+		EXPECT_EQ(sheet->getSpriteLocation(ic1, 4), 1);
 	}
 
 	TEST_F(SpriteSheetTest, removeOnlySprite) {
@@ -235,13 +242,14 @@ namespace TypeTests {
 			.spriteIndex = 0
 		};
 		sheet->addSprite(
+			ic1,
 			instance
 		);
 
-		EXPECT_TRUE(sheet->deleteSprite(0));
+		EXPECT_TRUE(sheet->removeSprite(ic1, 0));
 
-		EXPECT_EQ(sheet->getInstanceCount(), 0);
-		EXPECT_EQ(sheet->getSpriteLocation(0), std::nullopt);
+		EXPECT_EQ(sheet->getInstanceCount(ic1), 0);
+		EXPECT_EQ(sheet->getSpriteLocation(ic1, 0), std::nullopt);
 	}
 
 	TEST_F(SpriteSheetTest, addsSpriteAfterDeletion) {
@@ -260,11 +268,11 @@ namespace TypeTests {
 				.spriteIndex = i % 4
 			};
 
-			sheet->addSprite(instance);
+			sheet->addSprite(ic1, instance);
 		}
 
-		EXPECT_TRUE(sheet->deleteSprite(1));
-		EXPECT_EQ(sheet->getInstanceCount(), 2);
+		EXPECT_TRUE(sheet->removeSprite(ic1, 1));
+		EXPECT_EQ(sheet->getInstanceCount(ic1), 2);
 
 		SpriteInstance instance{
 			.position = glm::vec3(10.0f, 10.0f, 0.0f),
@@ -274,10 +282,80 @@ namespace TypeTests {
 			.spriteIndex = 0
 		};
 
-		uint32_t id = sheet->addSprite(instance);
+		uint32_t id = sheet->addSprite(ic1, instance);
 
 		EXPECT_EQ(id, 3);
-		EXPECT_EQ(sheet->getInstanceCount(), 3);
-		EXPECT_EQ(sheet->getSpriteLocation(id), 2);
+		EXPECT_EQ(sheet->getInstanceCount(ic1), 3);
+		EXPECT_EQ(sheet->getSpriteLocation(ic1, id), 2);
+	}
+
+	TEST_F(SpriteSheetTest, multipleInstancesCollection) {
+		sheet.reset();
+
+		sheet = std::make_unique<SpriteSheet>(
+			ctxt,
+			PATH,
+			atlasSprites,
+			1000
+		);
+
+		EXPECT_EQ(sheet->getInstanceCollectionSize(), 0);
+
+		uint32_t mi1 = sheet->addInstanceCollection();
+		EXPECT_EQ(sheet->getInstanceCollectionSize(), 1);
+
+		uint32_t mi2 = sheet->addInstanceCollection();
+		EXPECT_EQ(sheet->getInstanceCollectionSize(), 2);
+
+		uint32_t mi1Add = 50;
+		uint32_t mi2Add = 45;
+		for (uint32_t i = 0; i < mi1Add; ++i) {
+			SpriteInstance instance{
+				.position = glm::vec3(
+					static_cast<float>(i),
+					static_cast<float>(i + 1),
+					0.0f
+				),
+				.scale = glm::vec2(1.0f, 1.0f),
+				.rotation = static_cast<float>(i) * 0.1f,
+				.tint = glm::vec4(1.0f),
+				.spriteIndex = i % 4
+			};
+
+
+			uint32_t id = sheet->addSprite(mi1, instance);
+
+			EXPECT_EQ(id, i);
+			auto location = sheet->getSpriteLocation(mi1, id);
+			ASSERT_TRUE(location.has_value());
+			EXPECT_EQ(location.value(), i);
+		}
+
+		for (uint32_t i = 0; i < mi2Add; ++i) {
+			SpriteInstance instance{
+				.position = glm::vec3(
+					static_cast<float>(i),
+					static_cast<float>(i + 1),
+					0.0f
+				),
+				.scale = glm::vec2(1.0f, 1.0f),
+				.rotation = static_cast<float>(i) * 0.1f,
+				.tint = glm::vec4(1.0f),
+				.spriteIndex = i % 4
+			};
+
+
+			uint32_t id = sheet->addSprite(mi2, instance);
+
+			// Not equal since ids are expected to not be reused,
+			// 
+			EXPECT_NE(id, i);
+			auto location = sheet->getSpriteLocation(mi2, id);
+			ASSERT_TRUE(location.has_value());
+			EXPECT_EQ(location.value(), i);
+		}
+
+		EXPECT_EQ(sheet->getInstanceCount(mi1), mi1Add);
+		EXPECT_EQ(sheet->getInstanceCount(mi2), mi2Add);
 	}
 }

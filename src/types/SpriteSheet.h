@@ -15,11 +15,6 @@
 #include <glm/fwd.hpp>
 #include <vulkan/vulkan_core.h>
 
-enum class RenderSpace {
-	World,
-	Screen
-};
-
 class SpriteSheet {
 public:
 	/// @brief Constructs sprite sheet.
@@ -31,7 +26,7 @@ public:
 		VkContext& ctxt,
 		const std::string& texturePath,
 		const std::vector<SpriteUV>& sprites,
-		RenderSpace space = RenderSpace::World,
+		//RenderSce space = RenderSpace::World,
 		uint32_t maxAmount = 256
 	);
 
@@ -58,52 +53,79 @@ public:
 
 	/// @brief Returns number of instances.
 	/// @return Number of instances of this sprite sheet.
-	uint32_t getInstanceCount() const;
+	uint32_t getInstanceCount(uint32_t instanceIndex) const;
 
 	/// @brief Returns maximum allowed instance of sprite.
 	/// @return Maximum allowed instances.
 	uint32_t getMaxInstances() const;
 
-	RenderSpace getRenderSpace() const;
+	//RenderSpace getRenderSpace() const;
+	RenderSpace getRenderSpace(
+		uint32_t instanceIndex
+	) const;
+
+	/// @brief Adds new collection of instances.
+	/// @return Index of new instances.
+	uint32_t addInstanceCollection(
+		RenderSpace space = RenderSpace::World
+	);
+
+	/// @brief Removes collection of instances.
+	/// @return True if removal
+	bool removeInstanceCollection(
+		uint32_t instanceIndex
+	);
 
 	/// @brief Adds instance of sprite sheet.
 	/// @param instance Data about instance.
 	/// @return Id of sprite
 	uint32_t addSprite(
+		uint32_t instanceIndex,
 		const SpriteInstance& instance
 	);
 
 	/// @brief Deletes instance of sprite sheet.
 	/// @param id Id of sprite
 	/// @return True if deletion successful, else false.
-	bool deleteSprite(
+	bool removeSprite(
+		uint32_t instanceIndex,
 		uint32_t id 
 	);
 
 	SpriteInstance& getSprite(
+		uint32_t instanceIndex,
 		uint32_t id
 	);
 	const SpriteInstance& getSprite(
+		uint32_t instanceIndex,
 		uint32_t id
 	) const;
 
-	std::vector<SpriteInstance>* getSprites();
+	//std::vector<SpriteInstance>* getSprites();
+
+	SpriteInstances* getSprites(
+		uint32_t instanceIndex
+	);
 
 	/// @brief Gets index of id in instance vector.
 	/// @param id ID of sprite to find
 	/// @return Index of location
 	std::optional<uint32_t> getSpriteLocation(
+		uint32_t instanceIndex,
 		uint32_t id
 	) const;
 
-private:
-	std::vector<SpriteInstance> sprites;
-	RenderSpace space;
+	const uint32_t getInstanceCollectionSize() const;
 
-	// <K, V>
-	// K: SpriteID
-	// V: spritesInstances array true location
-	std::unordered_map<uint32_t, uint32_t> locations;
+private:
+	//std::vector<SpriteInstance> sprites;
+	//RenderSpace space;
+	std::vector<SpriteInstances> instancesCollection;
+
+	//// <K, V>
+	//// K: SpriteID
+	//// V: spritesInstances array true location
+	//std::unordered_map<uint32_t, uint32_t> locations;
 
 	std::unique_ptr<Texture> texture;
 	std::unique_ptr<Buffer> atlasBuffer;
@@ -121,7 +143,7 @@ private:
 	);
 
 	/// @brief Gets id. Should guarentee
-	/// no id reuse
+	/// no id reuse.
 	/// @return id to use.
 	uint32_t getID();
 };

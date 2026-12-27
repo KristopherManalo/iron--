@@ -5,7 +5,6 @@
 #include "RenderPassManager.h"
 
 #include "resources/Buffer.h"
-#include "resources/Texture.h"
 #include "types/Vertex.h"
 #include "types/SpriteInstance.h"
 #include "types/SpriteSheet.h"
@@ -18,8 +17,8 @@
 #include <cstdint>
 #include <array>
 #include <optional>
-#include <utility>
 #include <span>
+#include <types/SceneSheet.h>
 
 /// @brief Subrenderer that
 /// allows 2d images to be rendered
@@ -72,7 +71,7 @@ public:
 	void draw(
 		VkCommandBuffer commandBuffer,
 		uint32_t currentFrame,
-		std::span<const uint32_t> sheetIndices
+		std::span<const SceneSheet> toDraw 
 	);
 
 	/// @brief 
@@ -82,7 +81,9 @@ public:
 	void drawScreenSpace(
 		VkCommandBuffer commandBuffer,
 		uint32_t currentFrame,
-		uint32_t sheetIndex
+		//uint32_t sheetIndex
+		std::span<const uint32_t> sheetIndices,
+		std::span<const uint32_t> instanceIndices
 	);
 
 	/// @brief Updates the instance buffers for the current frame.
@@ -100,8 +101,13 @@ public:
 	uint32_t loadSpriteSheet(
 		const std::string& texturePath,
 		const std::vector<SpriteUV>& sprites,
-		RenderSpace space,
+		//RenderSpace space,
 		uint32_t maxInstances = 252
+	);
+
+	const std::optional<uint32_t> addInstanceCollection(
+		const uint32_t sheetIndex,
+		RenderSpace space = RenderSpace::World
 	);
 
 	/*
@@ -119,21 +125,24 @@ public:
 	/// @return {sheetIndex, spriteLocation}
 	SpriteID addSprite(
 		uint32_t sheetIndex,
+		uint32_t instancesIndex,
 		const SpriteInstance& instance
 	);
 
-	bool deleteSprite(
+	bool removeSprite(
 		SpriteID id
 	);
 
 	SpriteInstance* getSprite(SpriteID id);
 
 	std::optional<uint32_t> getBatchAmount(
-		uint32_t sheetIndex
+		uint32_t sheetIndex,
+		uint32_t instanceIndex
 	) const;
 
-	const std::vector<SpriteInstance>* getBatch(
-		uint32_t sheetIndex
+	const SpriteInstances* getBatch(
+		uint32_t sheetIndex,
+		uint32_t instanceIndex
 	) const;
 
 private:
@@ -174,14 +183,26 @@ private:
 	std::unique_ptr<Buffer> indexBuffer;
 	uint32_t indexCount = 0;
 	std::unique_ptr<Buffer> instanceBuffer;
-	std::vector<std::array<
-		std::unique_ptr<Buffer>,
-		VkContext::MAX_FRAMES_IN_FLIGHT
-	>> instanceBuffers;
+	//std::vector<std::array<
+	//	std::unique_ptr<Buffer>,
+	//	VkContext::MAX_FRAMES_IN_FLIGHT
+	//>> instanceBuffers;
+	using FrameBuffers
+		= std::array<
+            std::unique_ptr<Buffer>,
+            VkContext::MAX_FRAMES_IN_FLIGHT
+		>;
+	std::vector<std::vector<FrameBuffers>> instanceBuffers;
 	uint32_t instanceCount = 0;
-	std::vector<
-		std::array<bool, VkContext::MAX_FRAMES_IN_FLIGHT
-	>> dirty;
+	using FrameDirtyFlags
+		= std::array<
+            bool, 
+            VkContext::MAX_FRAMES_IN_FLIGHT
+        >;
+	//std::vector<
+	//	std::array<bool, VkContext::MAX_FRAMES_IN_FLIGHT
+	//>> dirty;
+	std::vector<std::vector<FrameDirtyFlags>> dirty;
 
 	std::vector<std::array<
 		VkDescriptorSet,
@@ -226,9 +247,9 @@ private:
 	);
 
 	void createInstanceBuffers();
+	void createInstanceBuffers(uint32_t sheetIndex);
 
-	void initializePipeline(
-	);
+	void initializePipeline();
 	void cleanupPipeline();
 };
 

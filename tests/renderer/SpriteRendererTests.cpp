@@ -18,6 +18,7 @@
 #include <vulkan/vulkan_core.h>
 #include <types/SpriteUV.h>
 #include <glm/gtc/matrix_transform.hpp>
+#include <optional>
 
 
 namespace RendererTests {
@@ -41,6 +42,8 @@ namespace RendererTests {
 		> uniformBuffers2;
 
 		uint32_t tempSheet = -1;
+
+		uint32_t ic1 = -1; 
 
 		void SetUp() override {
 			// GLFW initialization
@@ -90,14 +93,16 @@ namespace RendererTests {
 
 			tempSheet = spriteRenderer->loadSpriteSheet(
 				"assets/sprites/test.png",
-				atlasSprites,
-				RenderSpace::World
+				atlasSprites
+				//RenderSpace::World
 			);
 
 			spriteRenderer->initialize(
 				uniformBuffers,
 				uniformBuffers2
 			);
+
+            ic1 = *(spriteRenderer->addInstanceCollection(tempSheet));
 		}
 
 		void TearDown() override {
@@ -213,6 +218,7 @@ namespace RendererTests {
 
 				auto sprite = spriteRenderer->addSprite(
 					tempSheet,
+					ic1,
 					instance
 				);
 				EXPECT_EQ(sprite.sheetIndex, 0);
@@ -221,17 +227,18 @@ namespace RendererTests {
 		}
 
 		auto batchCount = spriteRenderer->getBatchAmount(
-			0
+			0, ic1
 		);
 		EXPECT_EQ(expectedInstances.size(), batchCount);
 		auto batch = spriteRenderer->getBatch(
-			0
+			0, ic1
 		);
 
 		ASSERT_NE(batch, nullptr);
 
 		for (size_t j = 0; j < batchCount; ++j) {
-			EXPECT_EQ(expectedInstances[j], batch->at(j));
+			//EXPECT_EQ(expectedInstances[j], batch->at(j));
+			EXPECT_EQ(expectedInstances[j], batch->instances[j]);
 		}
 	}
 
@@ -252,30 +259,30 @@ namespace RendererTests {
 
 		std::vector<SpriteID> ids;
 		for (const auto& instance : instances) {
-			ids.push_back(spriteRenderer->addSprite(tempSheet, instance));
+			ids.push_back(spriteRenderer->addSprite(tempSheet, ic1, instance));
 		}
 
 		// Delete a sprite in the middle.
-		ASSERT_TRUE(spriteRenderer->deleteSprite(ids[1]));
+		ASSERT_TRUE(spriteRenderer->removeSprite(ids[1]));
 
-		auto batch = spriteRenderer->getBatch(tempSheet);
+		auto batch = spriteRenderer->getBatch(tempSheet, ic1);
 		ASSERT_NE(batch, nullptr);
-		ASSERT_EQ(batch->size(), 3);
+		ASSERT_EQ(batch->instances.size(), 3);
 
-		EXPECT_EQ(batch->at(0), instances[0]);
-		EXPECT_EQ(batch->at(1), instances[3]);
-		EXPECT_EQ(batch->at(2), instances[2]);
+		EXPECT_EQ(batch->instances.at(0), instances[0]);
+		EXPECT_EQ(batch->instances.at(1), instances[3]);
+		EXPECT_EQ(batch->instances.at(2), instances[2]);
 
 		// Deleting the same ID again should fail.
-		EXPECT_FALSE(spriteRenderer->deleteSprite(ids[1]));
+		EXPECT_FALSE(spriteRenderer->removeSprite(ids[1]));
 
 		// The other IDs must remain valid after compaction.
-		EXPECT_TRUE(spriteRenderer->deleteSprite(ids[0]));
-		EXPECT_TRUE(spriteRenderer->deleteSprite(ids[3]));
-		EXPECT_TRUE(spriteRenderer->deleteSprite(ids[2]));
+		EXPECT_TRUE(spriteRenderer->removeSprite(ids[0]));
+		EXPECT_TRUE(spriteRenderer->removeSprite(ids[3]));
+		EXPECT_TRUE(spriteRenderer->removeSprite(ids[2]));
 
-		ASSERT_TRUE(spriteRenderer->getBatchAmount(tempSheet).has_value());
-		EXPECT_EQ(spriteRenderer->getBatchAmount(tempSheet).value(), 0);
+		ASSERT_TRUE(spriteRenderer->getBatchAmount(ic1, tempSheet).has_value());
+		EXPECT_EQ(spriteRenderer->getBatchAmount(ic1, tempSheet).value(), 0);
 	}
 
 	TEST_F(SpriteRendererTest, deleteFirstSprite) {
@@ -283,54 +290,54 @@ namespace RendererTests {
 		const auto second = makeSprite({ 2.0f, 0.0f, 0.0f });
 		const auto third = makeSprite({ 3.0f, 0.0f, 0.0f });
 
-		const auto firstID = spriteRenderer->addSprite(tempSheet, first);
-		const auto secondID = spriteRenderer->addSprite(tempSheet, second);
-		const auto thirdID = spriteRenderer->addSprite(tempSheet, third);
+		const auto firstID = spriteRenderer->addSprite(tempSheet, ic1, first);
+		const auto secondID = spriteRenderer->addSprite(tempSheet, ic1, second);
+		const auto thirdID = spriteRenderer->addSprite(tempSheet, ic1, third);
 
-		ASSERT_TRUE(spriteRenderer->deleteSprite(firstID));
+		ASSERT_TRUE(spriteRenderer->removeSprite(firstID));
 
-		const auto batch = spriteRenderer->getBatch(tempSheet);
+		const auto batch = spriteRenderer->getBatch(tempSheet, ic1);
 		ASSERT_NE(batch, nullptr);
-		ASSERT_EQ(batch->size(), 2);
+		ASSERT_EQ(batch->instances.size(), 2);
 
-		EXPECT_EQ(batch->at(0), third);
-		EXPECT_EQ(batch->at(1), second);
+		EXPECT_EQ(batch->instances.at(0), third);
+		EXPECT_EQ(batch->instances.at(1), second);
 
-		EXPECT_TRUE(spriteRenderer->deleteSprite(secondID));
-		ASSERT_EQ(batch->size(), 1);
-		EXPECT_TRUE(spriteRenderer->deleteSprite(thirdID));
-		ASSERT_EQ(batch->size(), 0);
+		EXPECT_TRUE(spriteRenderer->removeSprite(secondID));
+		ASSERT_EQ(batch->instances.size(), 1);
+		EXPECT_TRUE(spriteRenderer->removeSprite(thirdID));
+		ASSERT_EQ(batch->instances.size(), 0);
 	}
 
 	TEST_F(SpriteRendererTest, deleteOnlySprite) {
 		const auto instance = makeSprite();
-		const auto id = spriteRenderer->addSprite(tempSheet, instance);
+		const auto id = spriteRenderer->addSprite(tempSheet, ic1, instance);
 
-		ASSERT_TRUE(spriteRenderer->deleteSprite(id));
+		ASSERT_TRUE(spriteRenderer->removeSprite(id));
 
-		const auto batchAmount = spriteRenderer->getBatchAmount(tempSheet);
+		const auto batchAmount = spriteRenderer->getBatchAmount(tempSheet, ic1);
 		ASSERT_TRUE(batchAmount.has_value());
 		EXPECT_EQ(batchAmount.value(), 0);
 
-		const auto batch = spriteRenderer->getBatch(tempSheet);
+		const auto batch = spriteRenderer->getBatch(tempSheet, ic1);
 		ASSERT_NE(batch, nullptr);
-		EXPECT_TRUE(batch->empty());
+		EXPECT_TRUE(batch->instances.empty());
 
-		EXPECT_FALSE(spriteRenderer->deleteSprite(id));
+		EXPECT_FALSE(spriteRenderer->removeSprite(id));
 	}
 
 	TEST_F(SpriteRendererTest, addAfterDeletionUsesNewID) {
 		const auto first = spriteRenderer->addSprite(
-			tempSheet, makeSprite({ 1.0f, 0.0f, 0.0f })
+			tempSheet, ic1, makeSprite({ 1.0f, 0.0f, 0.0f })
 		);
 		const auto second = spriteRenderer->addSprite(
-			tempSheet, makeSprite({ 2.0f, 0.0f, 0.0f })
+			tempSheet, ic1, makeSprite({ 2.0f, 0.0f, 0.0f })
 		);
 
-		ASSERT_TRUE(spriteRenderer->deleteSprite(first));
+		ASSERT_TRUE(spriteRenderer->removeSprite(first));
 
 		const auto third = spriteRenderer->addSprite(
-			tempSheet, makeSprite({ 3.0f, 0.0f, 0.0f })
+			tempSheet, ic1, makeSprite({ 3.0f, 0.0f, 0.0f })
 		);
 
 		EXPECT_EQ(third.sheetIndex, tempSheet);
@@ -338,14 +345,14 @@ namespace RendererTests {
 		EXPECT_NE(third.sheetID, first.sheetID);
 		EXPECT_NE(third.sheetID, second.sheetID);
 
-		const auto batch = spriteRenderer->getBatch(tempSheet);
+		const auto batch = spriteRenderer->getBatch(tempSheet, ic1);
 		ASSERT_NE(batch, nullptr);
-		ASSERT_EQ(batch->size(), 2);
+		ASSERT_EQ(batch->instances.size(), 2);
 
-		EXPECT_EQ(batch->at(0), second.sheetID == 1
+		EXPECT_EQ(batch->instances.at(0), second.sheetID == 1
 			? makeSprite({ 2.0f, 0.0f, 0.0f })
 			: SpriteInstance{});
-		EXPECT_EQ(batch->at(1), makeSprite({ 3.0f, 0.0f, 0.0f }));
+		EXPECT_EQ(batch->instances.at(1), makeSprite({ 3.0f, 0.0f, 0.0f }));
 	}
 
 	TEST_F(SpriteRendererTest, addSecondSheet) {
@@ -355,17 +362,19 @@ namespace RendererTests {
 
 		const uint32_t secondSheet = spriteRenderer->loadSpriteSheet(
 			"assets/sprites/test.png",
-			atlasSprites,
-			RenderSpace::World
+			atlasSprites
+			//RenderSpace::World
 		);
+
+		uint32_t sc = *(spriteRenderer->addInstanceCollection(secondSheet));
 
 		EXPECT_EQ(secondSheet, 1);
 
 		const auto firstSprite = makeSprite({ 1.0f, 0.0f, 0.0f });
 		const auto secondSprite = makeSprite({ 2.0f, 0.0f, 0.0f });
 
-		const auto firstID = spriteRenderer->addSprite(tempSheet, firstSprite);
-		const auto secondID = spriteRenderer->addSprite(secondSheet, secondSprite);
+		const auto firstID = spriteRenderer->addSprite(tempSheet, sc, firstSprite);
+		const auto secondID = spriteRenderer->addSprite(secondSheet, sc, secondSprite);
 
 		EXPECT_EQ(firstID.sheetIndex, tempSheet);
 		EXPECT_EQ(secondID.sheetIndex, secondSheet);
@@ -373,24 +382,24 @@ namespace RendererTests {
 		// IDs are local to their respective sheets.
 		EXPECT_EQ(firstID.sheetID, secondID.sheetID);
 
-		const auto firstBatch = spriteRenderer->getBatch(tempSheet);
-		const auto secondBatch = spriteRenderer->getBatch(secondSheet);
+		const auto firstBatch = spriteRenderer->getBatch(tempSheet, ic1);
+		const auto secondBatch = spriteRenderer->getBatch(secondSheet, sc);
 
 		ASSERT_NE(firstBatch, nullptr);
 		ASSERT_NE(secondBatch, nullptr);
 
-		ASSERT_EQ(firstBatch->size(), 1);
-		ASSERT_EQ(secondBatch->size(), 1);
+		ASSERT_EQ(firstBatch->instances.size(), 1);
+		ASSERT_EQ(secondBatch->instances.size(), 1);
 
-		EXPECT_EQ(firstBatch->at(0), firstSprite);
-		EXPECT_EQ(secondBatch->at(0), secondSprite);
+		EXPECT_EQ(firstBatch->instances.at(0), firstSprite);
+		EXPECT_EQ(secondBatch->instances.at(0), secondSprite);
 
 		// Deleting from one sheet must not affect the other.
-		ASSERT_TRUE(spriteRenderer->deleteSprite(firstID));
+		ASSERT_TRUE(spriteRenderer->removeSprite(firstID));
 
-		EXPECT_EQ(spriteRenderer->getBatchAmount(tempSheet).value(), 0);
-		EXPECT_EQ(spriteRenderer->getBatchAmount(secondSheet).value(), 1);
-		EXPECT_EQ(secondBatch->at(0), secondSprite);
+		EXPECT_EQ(spriteRenderer->getBatchAmount(tempSheet, ic1).value(), 0);
+		EXPECT_EQ(spriteRenderer->getBatchAmount(secondSheet, sc).value(), 1);
+		EXPECT_EQ(secondBatch->instances.at(0), secondSprite);
 	}
 
 	TEST_F(SpriteRendererTest, emptyBatchForNewSheet) {
@@ -400,30 +409,36 @@ namespace RendererTests {
 
 		const uint32_t secondSheet = spriteRenderer->loadSpriteSheet(
 			"assets/sprites/test.png",
-			atlasSprites,
-			RenderSpace::World
+			atlasSprites
+			//RenderSpace::World
 		);
+		uint32_t sc = *spriteRenderer->addInstanceCollection(secondSheet);
 
-		const auto amount = spriteRenderer->getBatchAmount(secondSheet);
+		const auto amount = spriteRenderer->getBatchAmount(secondSheet, sc);
 		ASSERT_TRUE(amount.has_value());
 		EXPECT_EQ(amount.value(), 0);
 
-		const auto batch = spriteRenderer->getBatch(secondSheet);
+		const auto batch = spriteRenderer->getBatch(secondSheet, ic1);
 		ASSERT_NE(batch, nullptr);
-		EXPECT_TRUE(batch->empty());
+		EXPECT_TRUE(batch->instances.empty());
 	}
 
 	TEST_F(SpriteRendererTest, invalidSheetIndex) {
 		constexpr uint32_t invalidSheet = 999;
-
+		std::optional<uint32_t> invalidIC = spriteRenderer->addInstanceCollection(invalidSheet);
 		EXPECT_FALSE(
-			spriteRenderer->getBatchAmount(invalidSheet).has_value()
+			invalidIC.has_value()
 		);
 
-		EXPECT_EQ(spriteRenderer->getBatch(invalidSheet), nullptr);
+		uint32_t invalid = 1;
+		EXPECT_FALSE(
+			spriteRenderer->getBatchAmount(tempSheet, invalid).has_value()
+		);
+
+		EXPECT_EQ(spriteRenderer->getBatch(invalidSheet, invalid), nullptr);
 
 		EXPECT_FALSE(
-			spriteRenderer->deleteSprite({ invalidSheet, 0 })
+			spriteRenderer->removeSprite({ invalidSheet, 0 })
 		);
 	}
 }
