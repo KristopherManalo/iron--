@@ -26,7 +26,6 @@ public:
 		VkContext& ctxt,
 		const std::string& texturePath,
 		const std::vector<SpriteUV>& sprites,
-		//RenderSce space = RenderSpace::World,
 		uint32_t maxAmount = 256
 	);
 
@@ -92,6 +91,10 @@ public:
 		uint32_t id 
 	);
 
+	/// @brief Gets sprite from specified collection.
+	/// @param instanceIndex Collection index to get from.
+	/// @param id ID of specific sprite in collection.
+	/// @return Reference to sprite
 	SpriteInstance& getSprite(
 		uint32_t instanceIndex,
 		uint32_t id
@@ -101,8 +104,9 @@ public:
 		uint32_t id
 	) const;
 
-	//std::vector<SpriteInstance>* getSprites();
-
+	/// @brief Gets pointer to all sprites in collection.
+	/// @param instanceIndex Index of collection.
+	/// @return Pointer to all sprites.
 	SpriteInstances* getSprites(
 		uint32_t instanceIndex
 	);
@@ -118,14 +122,8 @@ public:
 	const uint32_t getInstanceCollectionSize() const;
 
 private:
-	//std::vector<SpriteInstance> sprites;
-	//RenderSpace space;
 	std::vector<SpriteInstances> instancesCollection;
 
-	//// <K, V>
-	//// K: SpriteID
-	//// V: spritesInstances array true location
-	//std::unordered_map<uint32_t, uint32_t> locations;
 
 	std::unique_ptr<Texture> texture;
 	std::unique_ptr<Buffer> atlasBuffer;

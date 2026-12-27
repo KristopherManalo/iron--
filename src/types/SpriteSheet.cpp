@@ -20,7 +20,6 @@ SpriteSheet::SpriteSheet(
 	VkContext& ctxt,
 	const std::string& texturePath,
 	const std::vector<SpriteUV>& sprites,
-	//RenderSpace space,
 	uint32_t maxAmount
 ) {
 	if (sprites.empty()) {
@@ -37,8 +36,6 @@ SpriteSheet::SpriteSheet(
 		ctxt,
 		sprites
 	);
-
-	//this->space = space;
 
 	spriteCount = sprites.size();
 	maxInstances = maxAmount;
@@ -72,7 +69,6 @@ uint32_t SpriteSheet::getSpriteCount() const {
 uint32_t SpriteSheet::getInstanceCount(
 	uint32_t instanceIndex
 ) const {
-	//return sprites.size();
 	return instancesCollection[instanceIndex].instances.size();
 }
 
@@ -84,10 +80,6 @@ RenderSpace SpriteSheet::getRenderSpace(uint32_t instanceIndex) const
 {
 	return instancesCollection[instanceIndex].space;
 }
-
-//RenderSpace SpriteSheet::getRenderSpace() const {
-//	return this->space;
-//}
 
 uint32_t SpriteSheet::addInstanceCollection(
 	RenderSpace space
@@ -130,7 +122,6 @@ uint32_t SpriteSheet::addSprite(
 		instancesCollection[instanceIndex].instances.size()
 		);
 	instancesCollection[instanceIndex].instances.push_back(instance);
-	//locations.emplace(id, location);
 	instancesCollection[instanceIndex].locations.emplace(id, location);
 
 	return id;
@@ -148,29 +139,24 @@ bool SpriteSheet::removeSprite(
 		return false;
 	}
 
-	//uint32_t lastIndex = static_cast<uint32_t>(sprites.size() - 1);
 	uint32_t lastIndex = static_cast<uint32_t>(
 		instancesCollection[instanceIndex].instances.size() - 1
     );
 
 	if (*location != lastIndex) {
 		auto movedSprite = std::find_if(
-			//locations.begin(),
 			instancesCollection[instanceIndex].locations.begin(),
-			//locations.end(),
 			instancesCollection[instanceIndex].locations.end(),
 			[lastIndex](const auto& entry) {
 				return entry.second == lastIndex;
 			}
 		);
 
-		//assert(movedSprite != locations.end());
 		assert(
 			movedSprite 
 				!= instancesCollection[instanceIndex].locations.end()
 		);
 		// The last sprite takes the deleted sprite's position.
-		//sprites[*location] = std::move(sprites[lastIndex]);
 		instancesCollection[instanceIndex].instances[*location]
 			= std::move(instancesCollection[instanceIndex].instances[lastIndex]);
 
@@ -178,8 +164,6 @@ bool SpriteSheet::removeSprite(
 		movedSprite->second = *location;
 	}
 
-	//sprites.pop_back();
-	//locations.erase(id);
 	instancesCollection[instanceIndex].instances.pop_back();
 	instancesCollection[instanceIndex].locations.erase(id);
 
@@ -194,7 +178,6 @@ SpriteInstance& SpriteSheet::getSprite(
 		= getSpriteLocation(instanceIndex, id);
 
 	if (location.has_value()) {
-		//return sprites[location.value()];
 		return instancesCollection[instanceIndex]
 			.instances[location.value()];
 	}
@@ -210,7 +193,6 @@ const SpriteInstance& SpriteSheet::getSprite(
 		= getSpriteLocation(instanceIndex, id);
 
 	if (location.has_value()) {
-		//return sprites[location.value()];
 		return instancesCollection[instanceIndex]
 			.instances[location.value()];
 	}
@@ -219,9 +201,6 @@ const SpriteInstance& SpriteSheet::getSprite(
 	}
 }
 
-//std::vector<SpriteInstance>* SpriteSheet::getSprites() {
-//	return &this->sprites;
-//}
 
 SpriteInstances* SpriteSheet::getSprites(
 	uint32_t instanceIndex
@@ -233,11 +212,6 @@ std::optional<uint32_t> SpriteSheet::getSpriteLocation(
 	uint32_t instanceIndex,
 	uint32_t id
 ) const {
-	//auto it = locations.find(id);
-	//if (it == locations.end()) {
-	//	return std::nullopt;
-	//}
-	//return it->second;
 	auto it = instancesCollection[instanceIndex].locations.find(id);
 	if (it == instancesCollection[instanceIndex].locations.end()) {
 		return std::nullopt;

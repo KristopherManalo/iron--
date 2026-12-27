@@ -105,19 +105,15 @@ public:
 		uint32_t maxInstances = 252
 	);
 
+	/// @brief Create a new container of instances
+	/// @param sheetIndex Index referring to sprite sheet.
+	/// @param space Target space to render to.
+	/// @return Optional containing instanceIndex, 
+	/// nullopt if failed.
 	const std::optional<uint32_t> addInstanceCollection(
 		const uint32_t sheetIndex,
 		RenderSpace space = RenderSpace::World
 	);
-
-	/*
-	/// @brief Adds an already existing spritesheet.
-	/// @param sheet Existing sheet.
-	/// @return Sprite sheet index.
-	uint32_t addSpriteSheet(
-		std::unique_ptr<SpriteSheet> sheet 
-	);
-	*/
 
 	/// @brief Adds sprite to sprite sheet's instance.
 	/// @param sheetIndex Index of sprite sheet.
@@ -129,17 +125,35 @@ public:
 		const SpriteInstance& instance
 	);
 
+	/// @brief Removes sprite by SpriteID.
+	/// @param id SpriteID of sprite to remove.
+	/// @return True if success, else false.
 	bool removeSprite(
 		SpriteID id
 	);
 
+	/// @brief Gets a modifiable SpriteInstance
+	/// by SpriteID.
+	/// @param id SpriteID of sprite to get.
+	/// @return Pointer to SpriteInstance.
 	SpriteInstance* getSprite(SpriteID id);
 
+	/// @brief Gets amount of sprites in 
+	/// a collection of a sprite sheet.
+	/// @param sheetIndex SheetIndex of sprite sheet.
+	/// @param instanceIndex Index of collection.
+	/// @return Amount in batch.
 	std::optional<uint32_t> getBatchAmount(
 		uint32_t sheetIndex,
 		uint32_t instanceIndex
 	) const;
 
+	/// @brief Gets a modifiable pointer
+	/// to all SpriteInstances of a sheet, 
+	/// instance pair.
+	/// @param sheetIndex Index of sprite sheet.
+	/// @param instanceIndex Index of instance collection
+	/// @return A pointer to instances.
 	const SpriteInstances* getBatch(
 		uint32_t sheetIndex,
 		uint32_t instanceIndex

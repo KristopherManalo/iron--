@@ -77,90 +77,10 @@ void Renderer::initialize(
 		alphabet
 	);
 
-	//const std::vector<SpriteUV> atlasSprites = {
-	//{ { 0.02f, 0.02f },{ 0.48f, 0.48f } },
-	//{ { 0.52f, 0.02f },{ 0.98f, 0.48f } },
-	//{ { 0.02f, 0.52f },{ 0.48f, 0.98f } },
-	//{ { 0.52f, 0.52f },{ 0.98f, 0.98f } }
-	//};
-
-	//uint32_t temp_sheet = 
-	//	spriteRenderer.loadSpriteSheet(
-	//		"assets/sprites/test.png",
-	//		atlasSprites,
-	//		//RenderSpace::World,
-	//		1000000
-	//	);
 	spriteRenderer.initialize(
 		uniformBuffers,
 		screenSpaceUniformBuffers
 	);
-	//std::optional<uint32_t> i1 = spriteRenderer.addInstanceCollection(temp_sheet);
-	//if (!i1.has_value()) {
-	//	throw "bad unwrap of optional";
-	//}
-
-	//const std::vector<SpriteUV> mamboUV = { 
-	//	{ { 0.0f, 0.0f },{ 1.0f, 1.0f } }
-	//};
-	//uint32_t mambo =
-	//	spriteRenderer.loadSpriteSheet(
-	//		"assets/mambo.png",
-	//		mamboUV
-	//		//RenderSpace::World
- //       );
-	//std::optional<uint32_t> m1 = spriteRenderer.addInstanceCollection(mambo);
-	//if (!i1.has_value()) {
-	//	throw "bad unwrap of optional";
-	//}
-
-	//std::vector<SpriteInstance> instances;
-	//constexpr uint32_t columns = 1000;
-	//constexpr uint32_t rows = 1000;
-	//constexpr float spacing = 0.5f;
-
-	//const std::vector<glm::vec4> tints = {
-	//	{ 1.0f, 0.5f, 0.5f, 1.0f }, // Pink
-	//	{ 0.5f, 1.0f, 0.5f, 1.0f }, // Green
-	//	{ 0.5f, 0.5f, 1.0f, 1.0f }, // Blue
-	//	{ 1.0f, 1.0f, 0.5f, 1.0f }, // Yellow
-	//	{ 1.0f, 0.5f, 1.0f, 1.0f }, // Purple
-	//	{ 0.5f, 1.0f, 1.0f, 1.0f }, // Cyan
-	//};
-
-	//for (uint32_t y = 0; y < rows; ++y) {
-	//	for (uint32_t x = 0; x < columns; ++x) {
-	//		uint32_t index = y * columns + x;
-
-	//		glm::vec4 tint = index < 4
-	//			? glm::vec4(1.0f)
-	//			: tints[(static_cast<unsigned long long>(index) - 4) % tints.size()];
-
-	//		spriteRenderer.addSprite(
-	//			temp_sheet,
-	//			*i1,
-	//			{
-	//				{ 4.0f + x * spacing, 1.0f + y * spacing, 0.5f },
-	//				{ 0.5f, 0.5f },
-	//				0.0f,
-	//				tint,
-	//				index % 4
-	//			}
-	//		);
-	//	}
-	//}
-
-	//spriteRenderer.addSprite(
-	//	mambo,
-	//	*m1,
-	//	{
-	//		{ 7.0f, 7.0f, 0.5 },
-	//		{1.0f, 1.0f},
-	//		0.0f,
-	//		{ 1.0f, 1.0f, 1.0f, 1.0f },
-	//		0
-	//	}
-	//);
 }
 
 void Renderer::cleanup() {
