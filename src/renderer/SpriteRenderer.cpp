@@ -486,10 +486,10 @@ std::optional<uint32_t> SpriteRenderer::getBatchAmount(
 	);
 }
 
-const SpriteInstances* SpriteRenderer::getBatch(
+SpriteInstances* const SpriteRenderer::getBatch(
 	uint32_t sheetIndex,
 	uint32_t instanceIndex
-) const {
+) {
 	if (sheetIndex >= spriteSheets.size()) {
 		return nullptr;
 	}

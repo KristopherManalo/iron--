@@ -358,4 +358,35 @@ namespace TypeTests {
 		EXPECT_EQ(sheet->getInstanceCount(mi1), mi1Add);
 		EXPECT_EQ(sheet->getInstanceCount(mi2), mi2Add);
 	}
+
+	TEST_F(SpriteSheetTest, getSprites) {
+		constexpr uint32_t spriteCount = 100;
+
+		for (uint32_t i = 0; i < spriteCount; ++i) {
+			SpriteInstance instance{
+				.position = glm::vec3(
+					static_cast<float>(i),
+					static_cast<float>(i + 1),
+					0.0f
+				),
+				.scale = glm::vec2(1.0f, 1.0f),
+				.rotation = static_cast<float>(i) * 0.1f,
+				.tint = glm::vec4(1.0f),
+				.spriteIndex = i % 4
+			};
+
+
+			uint32_t id = sheet->addSprite(ic1, instance);
+
+			EXPECT_EQ(id, i);
+			auto location = sheet->getSpriteLocation(ic1, id);
+			ASSERT_TRUE(location.has_value());
+			EXPECT_EQ(location.value(), i);
+		}
+
+		auto *sprites = sheet->getSprites(ic1);
+		glm::vec3 expectedPos = { 1.0,1.0, 1.0 };
+		sprites->instances[0].position = expectedPos;
+		EXPECT_EQ(sprites->instances[0].position, expectedPos);
+	}
 }

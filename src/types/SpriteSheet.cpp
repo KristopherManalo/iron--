@@ -1,5 +1,4 @@
 #include "SpriteSheet.h"
-#include "SpriteSheet.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdint>

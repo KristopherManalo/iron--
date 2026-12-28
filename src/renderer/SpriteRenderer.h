@@ -154,10 +154,10 @@ public:
 	/// @param sheetIndex Index of sprite sheet.
 	/// @param instanceIndex Index of instance collection
 	/// @return A pointer to instances.
-	const SpriteInstances* getBatch(
+	SpriteInstances* const getBatch(
 		uint32_t sheetIndex,
 		uint32_t instanceIndex
-	) const;
+	);
 
 private:
 	

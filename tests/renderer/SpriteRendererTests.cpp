@@ -222,6 +222,7 @@ namespace RendererTests {
 					instance
 				);
 				EXPECT_EQ(sprite.sheetIndex, 0);
+				EXPECT_EQ(sprite.instanceIndex, ic1);
 				EXPECT_EQ(sprite.sheetID, index);
 			}
 		}
@@ -439,6 +440,97 @@ namespace RendererTests {
 
 		EXPECT_FALSE(
 			spriteRenderer->removeSprite({ invalidSheet, 0 })
+		);
+	}
+
+	TEST_F(SpriteRendererTest, getSprite) {
+		constexpr glm::vec3 ZERO = { 0.0f, 0.0f, 0.0f };
+		auto sprite = spriteRenderer->addSprite(
+			tempSheet, ic1, { ZERO }
+		);
+		EXPECT_EQ(spriteRenderer->getSprite(sprite)->position, ZERO);
+
+		constexpr glm::vec3 ONE = { 1.0f, 1.0f, 1.0f };
+		spriteRenderer->getSprite(sprite)->position = ONE;
+		EXPECT_EQ(spriteRenderer->getSprite(sprite)->position, ONE);
+
+		for (size_t i = 0; i < 100; ++i) {
+			spriteRenderer->addSprite(tempSheet, ic1, makeSprite());
+		}
+
+		spriteRenderer->getSprite(sprite)->position = ONE;
+		EXPECT_EQ(spriteRenderer->getSprite(sprite)->position, ONE);
+
+		EXPECT_EQ(spriteRenderer->getBatchAmount(tempSheet, ic1), 101);
+
+		constexpr glm::vec3 TWO = { 2.0f, 2.0f, 2.0f };
+		spriteRenderer->getSprite(sprite)->position = TWO;
+		EXPECT_EQ(spriteRenderer->getSprite(sprite)->position, TWO);
+
+		EXPECT_EQ(spriteRenderer->getBatchAmount(tempSheet, ic1), 101);
+	}
+
+	TEST_F(SpriteRendererTest, batchModifiable) {
+		constexpr uint32_t columns = 10;
+		constexpr uint32_t rows = 10;
+		constexpr float spacing = 0.5f;
+
+		const std::vector<glm::vec4> tints = {
+			{ 1.0f, 0.5f, 0.5f, 1.0f }, // Pink
+			{ 0.5f, 1.0f, 0.5f, 1.0f }, // Green
+			{ 0.5f, 0.5f, 1.0f, 1.0f }, // Blue
+			{ 1.0f, 1.0f, 0.5f, 1.0f }, // Yellow
+			{ 1.0f, 0.5f, 1.0f, 1.0f }, // Purple
+			{ 0.5f, 1.0f, 1.0f, 1.0f }, // Cyan
+		};
+
+		//instances.reserve(columns * rows);
+		std::vector<SpriteInstance> expectedInstances;
+		for (uint32_t y = 0; y < rows; ++y) {
+			for (uint32_t x = 0; x < columns; ++x) {
+				uint32_t index = y * columns + x;
+
+				glm::vec4 tint = index < 4
+					? glm::vec4(1.0f)
+					: tints[(static_cast<unsigned long long>(index) - 4) % tints.size()];
+
+				SpriteInstance instance = {
+						{ 4.0f + x * spacing, 1.0f + y * spacing, 0.5f },
+						{ 0.5f, 0.5f },
+						0.0f,
+						tint,
+						index % 4
+				};
+
+				expectedInstances.push_back(instance);
+
+				auto sprite = spriteRenderer->addSprite(
+					tempSheet,
+					ic1,
+					instance
+				);
+				EXPECT_EQ(sprite.sheetIndex, 0);
+				EXPECT_EQ(sprite.instanceIndex, ic1);
+				EXPECT_EQ(sprite.sheetID, index);
+			}
+		}
+
+		auto batch = spriteRenderer->getBatch(tempSheet, ic1);
+
+		EXPECT_EQ(batch->instances.size(), rows * columns);
+		EXPECT_EQ(batch->space, RenderSpace::World);
+
+		//SpriteInstance expectedDefault = makeSprite();
+		for (size_t i = 0; i < columns * rows; ++i) {
+            EXPECT_EQ(batch->instances[i], expectedInstances[i]);
+		}
+
+		glm::vec3 expected = { 100.0f, 100.0f, 100.0f };
+		expectedInstances[columns * rows - 1].position = expected;
+		batch->instances[columns * rows - 1].position = expected;
+		EXPECT_EQ(
+			batch->instances[columns*rows-1].position,
+			expectedInstances[columns*rows-1].position
 		);
 	}
 }
