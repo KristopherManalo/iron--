@@ -24,6 +24,7 @@
 #include <vector>
 #include <types/SpriteInstance.h>
 #include <optional>
+#include <scene/subscene/WorldScene.h>
 
 Application::Application() 
     : currScene(userIn, renderer) {
@@ -51,6 +52,15 @@ void Application::init() {
     renderer.setMoveCallback([this](int xpos, int ypos) {
         handleMove(xpos, ypos);
     });
+
+    //std::unique_ptr<Scene> ws;
+    //ws = std::make_unique<WorldScene>(
+    //    "Test Scene"
+    //);
+    scenes.push_back(std::make_unique<WorldScene>("Test Scene"));
+
+    currScene.setScene(scenes[0].get());
+    std::cout << "Curr scene: " << currScene << std::endl;
 }
 
 void Application::run() {
@@ -61,7 +71,8 @@ void Application::run() {
 
 void Application::cleanup() {
     for (auto& scene : scenes) {
-        scene.~Scene();
+        //scene.get().~Scene();
+        scene.get()->~Scene();
     }
     renderer.cleanup();
 }
@@ -180,10 +191,6 @@ void Application::mainLoop() {
         testSheetIndex,
         RenderSpace::World
     );
-    std::optional<uint32_t> testInstance2 = renderer.addInstanceCollection(
-        testSheetIndex,
-        RenderSpace::World
-    );
 
     const std::string mamboPath = "assets/mambo.png";
 	const std::vector<SpriteUV> mamboUV = { 
@@ -197,9 +204,9 @@ void Application::mainLoop() {
         mamboIndex,
         RenderSpace::World
     );
-	constexpr uint32_t columns = 10;
-	constexpr uint32_t rows = 10;
-	constexpr float spacing = 0.5f;
+	constexpr uint32_t columns = 20;
+	constexpr uint32_t rows = 20;
+	constexpr float spacing = 0.5;
 
 	const std::vector<glm::vec4> tints = {
 		{ 1.0f, 0.5f, 0.5f, 1.0f }, // Pink
@@ -223,7 +230,7 @@ void Application::mainLoop() {
 				*testInstance1,
 				{
 					{ 4.0f + x * spacing, 1.0f + y * spacing, 0.5f },
-					{ 0.5f, 0.5f },
+					{ spacing, spacing },
 					0.0f,
 					tint,
 					index % 4
@@ -231,6 +238,10 @@ void Application::mainLoop() {
 			);
 		}
 	}
+    std::optional<uint32_t> testInstance2 = renderer.addInstanceCollection(
+        testSheetIndex,
+        RenderSpace::World
+    );
 	for (uint32_t y = 0; y < rows; ++y) {
 		for (uint32_t x = 0; x < columns; ++x) {
 			uint32_t index = y * columns + x;
@@ -244,7 +255,7 @@ void Application::mainLoop() {
 				*testInstance2,
 				{
 					{ 10.0f + x * spacing, 9.0f + y * spacing, 0.5f },
-					{ 0.5f, 0.5f },
+                    { spacing, spacing },
 					0.0f,
 					tint,
 					index % 4
@@ -266,9 +277,15 @@ void Application::mainLoop() {
     );
     std::vector<SceneSheet> sceneSheets{
         { testSheetIndex, { *testInstance1, *testInstance2 } },
-        //{ testSheetIndex,{ *testInstance2 } },
+        //{ testSheetIndex, { *testInstance1 } },
         { mamboIndex, { *mamboInstance1 } }
     };
+
+    scenes[0]->bindSheets(
+        std::array<const uint32_t,2>{
+            { testSheetIndex, mamboIndex }
+        }
+    );
 
     while (!renderer.shouldClose()) {
         //auto currentTime = Clock::now();
@@ -281,6 +298,7 @@ void Application::mainLoop() {
 
         renderer.pollEvents();
         processMovement(deltaTime);
+        currScene.update(deltaTime, userIn);
 
 #ifndef NDEBUG
         if (renderer.framebufferResized) {
@@ -289,7 +307,8 @@ void Application::mainLoop() {
             std::cout << "WAS RESIZED :3" << std::endl;
         }
 #endif
-        renderer.drawFrame(sceneSheets);
+        //renderer.drawFrame(sceneSheets);
+        renderer.drawFrame(currScene.getToDraw());
         //renderer.drawFrame(scene.getIds());
 
         if (elapsedTime > 50.0f) {
@@ -326,32 +345,38 @@ void Application::printDebugInfo(float deltaTime) {
     uint32_t version = APP_VERSION;
     renderer.printLeftAligned(
         //"Scene: NULL", 
-        std::format("iron-- renderer v{}.{}.{} | Scene: {}",
+        std::format("iron-- renderer v{}.{}.{}",
             VK_API_VERSION_MAJOR(version),
             VK_API_VERSION_MINOR(version),
-            VK_API_VERSION_PATCH(version),
-            nullptr
+            VK_API_VERSION_PATCH(version)
         ),
         0
     );
 
     renderer.printLeftAligned(
+        std::format("Scene: {}",
+            currScene
+        ),
+        1
+    );
+
+    renderer.printLeftAligned(
         "Frame time: " + std::format(
             FRAME_TIME_FORMAT_STRING, deltaTime) + " ms", 
-        1
+        2
     );
     renderer.printLeftAligned(
         "Avg: " + std::format(FPS_FORMAT_STRING, fps) + " fps", 
-        2,
+        3,
         {0.0f, 0.9f, 0.0f, 1.0f}
     );
     renderer.printLeftAligned(
         "1.%L: " + std::format(FPS_FORMAT_STRING, fps99) + " fps", 
-        3
+        4
     );
     renderer.printLeftAligned(
         ".1%L: " + std::format(FPS_FORMAT_STRING, fps99p9) + " fps", 
-        4
+        5
     );
 
     renderer.printLeftAligned("Frametime components:", 6);
@@ -383,16 +408,17 @@ void Application::printDebugInfo(float deltaTime) {
     );
     renderer.printRightAligned(
         "GPU Frame time: " + std::format(
-            FRAME_TIME_FORMAT_STRING, renderer.getGPUFrameTime()) + " ms", 1
+            FRAME_TIME_FORMAT_STRING, renderer.getGPUFrameTime()) + " ms", 
+        2
     );
     renderer.printRightAligned(
-        std::format("VSync: {}", renderer.VSyncOn), 2
+        std::format("VSync: {}", renderer.VSyncOn), 3
     );
     renderer.printRightAligned(
-        std::string{ to_string(renderer.getMode()) }, 3
+        std::string{ to_string(renderer.getMode()) }, 4
     );
 #ifdef TEST_ALPHABET
-#define ALPHABET_START 4
+#define ALPHABET_START 5
     renderer.printRightAligned("ABCDEFGHIJKLMNOPQRSTUVWXYZ", ALPHABET_START);
     renderer.printRightAligned("abcdefghijklmnopqrstuvwxyz", ALPHABET_START + 1);
     renderer.printRightAligned("0123456789", ALPHABET_START + 2);

@@ -24,6 +24,7 @@ void Scene::bindSheet(
         return;
     }
     ids.push_back(sheetID);
+    toDraw.push_back({ sheetID,{} });
 }
 
 void Scene::bindSheets(
@@ -40,4 +41,8 @@ const std::span<const uint32_t> Scene::getIds() const {
 
 const std::vector<uint32_t> Scene::getSheets() const {
     return ids;
+}
+
+const std::span<const SceneSheet> Scene::getToDraw() const {
+    return std::span<const SceneSheet>(toDraw);
 }

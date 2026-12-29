@@ -272,21 +272,22 @@ void SpriteRenderer::draw(
 void SpriteRenderer::drawScreenSpace(
 	VkCommandBuffer commandBuffer,
 	uint32_t currentFrame,
-	//uint32_t sheetIndex
-	std::span<const uint32_t> sheetIndices,
-	std::span<const uint32_t> instanceIndices
+	std::span<const SceneSheet> toDraw
 ) {
-	for (const uint32_t sheetIndex : sheetIndices) {
-		for (const uint32_t instanceIndex : instanceIndices) {
-            if (sheetIndex >= spriteSheets.size()) return;
-            auto batch 
+	for (auto it = toDraw.begin(); it != toDraw.end(); ++it) {
+		uint32_t sheetIndex = it->sheetIndex;
+		for (auto instanceIndex : it->collections) {
+			if (sheetIndex >= spriteSheets.size()) return;
+			auto batch
 				= spriteSheets[sheetIndex]->getSprites(instanceIndex);
 			if (batch->space != RenderSpace::Screen) {
-                throw std::runtime_error("Attempting to draw a non-screen sprite");
+				throw std::runtime_error(
+					"Attempting to draw a non-screen sprite to screen space"
+				);
 			}
-            if (batch->instances.empty()) {
-                return;
-            }
+			if (batch->instances.empty()) {
+				return;
+			}
 
             VkViewport viewport{
             .x = 0.0f,
@@ -367,16 +368,10 @@ uint32_t SpriteRenderer::loadSpriteSheet(
 			ctxt,
 			texturePath,
 			sprites,
-			//space,
 			maxInstances
 		)
 	);
-	//std::array<bool, VkContext::MAX_FRAMES_IN_FLIGHT> dirtyFrames{};
-	//FrameDirtyFlags dirtyFrames{};
-	//dirtyFrames.fill(true);
-	//dirty.push_back(
-	//	dirtyFrames
-	//);
+
 	dirty.push_back(std::vector<FrameDirtyFlags>());
 	if (inited) {
 		reinitialize();
@@ -463,7 +458,6 @@ SpriteInstance* SpriteRenderer::getSprite(SpriteID id) {
 
 	dirty[id.sheetIndex][id.instanceIndex].fill(true);
 
-	//auto batch = spriteSheets[id.sheetIndex]->getSprites();
 	auto batch = spriteSheets[id.sheetIndex]->getSprites(id.instanceIndex);
 
 	return (&batch->instances.at(*location));
@@ -1105,11 +1099,7 @@ void SpriteRenderer::createScreenSpacePipeline() {
 	vkDestroyShaderModule(ctxt.getDevice(), vertShaderModule, nullptr);
 }
 
-void SpriteRenderer::createScreenSpaceDescriptorSets(
-	//const std::array<std::unique_ptr<Buffer>,
-	//	VkContext::MAX_FRAMES_IN_FLIGHT>&
-	//	uniformBuffers
-) {
+void SpriteRenderer::createScreenSpaceDescriptorSets() {
 	const uint32_t sheetCount =
 		static_cast<uint32_t>(spriteSheets.size());
 

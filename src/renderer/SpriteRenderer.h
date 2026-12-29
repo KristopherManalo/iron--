@@ -81,9 +81,7 @@ public:
 	void drawScreenSpace(
 		VkCommandBuffer commandBuffer,
 		uint32_t currentFrame,
-		//uint32_t sheetIndex
-		std::span<const uint32_t> sheetIndices,
-		std::span<const uint32_t> instanceIndices
+		std::span<const SceneSheet> toDraw
 	);
 
 	/// @brief Updates the instance buffers for the current frame.
@@ -238,8 +236,7 @@ private:
 
 	void createScreenSpacePipeline();
 
-	void createScreenSpaceDescriptorSets(
-	);
+	void createScreenSpaceDescriptorSets();
 
 	void copyBuffer(
 		VkBuffer srcBuffer,

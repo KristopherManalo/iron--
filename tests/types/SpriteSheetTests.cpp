@@ -389,4 +389,106 @@ namespace TypeTests {
 		sprites->instances[0].position = expectedPos;
 		EXPECT_EQ(sprites->instances[0].position, expectedPos);
 	}
+
+	TEST_F(SpriteSheetTest, getRenderSpaceDefaultsToWorld) {
+		EXPECT_EQ(sheet->getRenderSpace(ic1), RenderSpace::World);
+	}
+
+	TEST_F(SpriteSheetTest, addInstanceCollectionWithRenderSpace) {
+		uint32_t screenCollection = sheet->addInstanceCollection(RenderSpace::Screen);
+		uint32_t worldCollection = sheet->addInstanceCollection(RenderSpace::World);
+
+		EXPECT_EQ(sheet->getRenderSpace(screenCollection), RenderSpace::Screen);
+		EXPECT_EQ(sheet->getRenderSpace(worldCollection), RenderSpace::World);
+		EXPECT_EQ(sheet->getInstanceCount(screenCollection), 0);
+		EXPECT_EQ(sheet->getInstanceCount(worldCollection), 0);
+	}
+
+	TEST_F(SpriteSheetTest, getSpriteThrowsForInvalidId) {
+		EXPECT_THROW(sheet->getSprite(ic1, 0), std::out_of_range);
+		EXPECT_THROW(sheet->getSprite(ic1, UINT32_MAX), std::out_of_range);
+
+		SpriteInstance instance{
+			.position = { 1.0f, 2.0f, 3.0f },
+			.scale = { 1.0f, 1.0f },
+			.rotation = 0.0f,
+			.tint = glm::vec4(1.0f),
+			.spriteIndex = 0
+		};
+		uint32_t id = sheet->addSprite(ic1, instance);
+
+		EXPECT_NO_THROW(sheet->getSprite(ic1, id));
+		EXPECT_EQ(sheet->getSprite(ic1, id).position, instance.position);
+
+		const SpriteSheet& constSheet = *sheet;
+		EXPECT_NO_THROW(constSheet.getSprite(ic1, id));
+		EXPECT_EQ(constSheet.getSprite(ic1, id).spriteIndex, 0u);
+		EXPECT_THROW(constSheet.getSprite(ic1, UINT32_MAX), std::out_of_range);
+	}
+
+	TEST_F(SpriteSheetTest, addSpriteThrowsWhenSpriteIndexOutOfRange) {
+		SpriteInstance instance{
+			.position = { 0.0f, 0.0f, 0.0f },
+			.scale = { 1.0f, 1.0f },
+			.rotation = 0.0f,
+			.tint = glm::vec4(1.0f),
+			.spriteIndex = sheet->getSpriteCount()
+		};
+
+		EXPECT_THROW(sheet->addSprite(ic1, instance), std::out_of_range);
+		EXPECT_EQ(sheet->getInstanceCount(ic1), 0);
+	}
+
+	TEST_F(SpriteSheetTest, addSpriteThrowsWhenCapacityExceeded) {
+		sheet.reset();
+		sheet = std::make_unique<SpriteSheet>(
+			ctxt,
+			PATH,
+			atlasSprites,
+			2
+		);
+		EXPECT_EQ(sheet->getMaxInstances(), 2u);
+		uint32_t collection = sheet->addInstanceCollection();
+
+		auto makeInstance = [](uint32_t index) {
+			return SpriteInstance{
+				.position = glm::vec3(static_cast<float>(index), 0.0f, 0.0f),
+				.scale = glm::vec2(1.0f),
+				.rotation = 0.0f,
+				.tint = glm::vec4(1.0f),
+				.spriteIndex = 0
+			};
+		};
+
+		EXPECT_NO_THROW(sheet->addSprite(collection, makeInstance(0)));
+		EXPECT_NO_THROW(sheet->addSprite(collection, makeInstance(1)));
+		EXPECT_THROW(sheet->addSprite(collection, makeInstance(2)), std::length_error);
+		EXPECT_EQ(sheet->getInstanceCount(collection), 2);
+	}
+
+	TEST_F(SpriteSheetTest, singleSpriteAtlasAndCustomMaxInstances) {
+		sheet.reset();
+		const std::vector<SpriteUV> singleSprite = {
+			{ { 0.0f, 0.0f }, { 1.0f, 1.0f } }
+		};
+		sheet = std::make_unique<SpriteSheet>(
+			ctxt,
+			PATH,
+			singleSprite,
+			42
+		);
+
+		EXPECT_EQ(sheet->getSpriteCount(), 1);
+		EXPECT_EQ(sheet->getAtlasBufferSize(), sizeof(SpriteUV));
+		EXPECT_EQ(sheet->getMaxInstances(), 42u);
+		EXPECT_EQ(sheet->getInstanceCollectionSize(), 0);
+	}
+
+	TEST_F(SpriteSheetTest, constructorThrowsWhenSpritesEmpty) {
+		const std::vector<SpriteUV> emptySprites;
+		EXPECT_THROW(
+			(SpriteSheet(ctxt, PATH, emptySprites)),
+			std::invalid_argument
+		);
+	}
 }

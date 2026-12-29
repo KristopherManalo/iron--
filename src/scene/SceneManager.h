@@ -7,6 +7,9 @@
 #include <renderer/Renderer.h>
 #include <span>
 #include <cstdint>
+#include <format>
+#include <iostream>
+#include <sstream>
 
 struct SceneContext {
 
@@ -19,20 +22,46 @@ public:
 		Renderer& renderer
 	);
 
-	std::unique_ptr<Scene> setScene(
-		std::unique_ptr<Scene> scene
-		//SceneContext& context
+	void setScene(
+		Scene* scene
 	);
-
 
 	void update(
-		float deltaTime
+		float deltaTime,
+		UserInput userIn
 	);
 
+	Scene* const getScene();
     const std::string& getName() const;
 	const std::span<const uint32_t> getIds() const;
+
+	const std::span<const SceneSheet> getToDraw();
+
+    friend std::ostream& operator<<(
+        std::ostream& os, 
+        const SceneManager& sm
+    ) {
+		//if (const Scene* scene = sm.currentScene.get()) {
+		//if (const Scene* scene = sm->currScene) {
+			//return os << *scene;
+		//}
+		if (sm.currentScene) {
+			return os << *sm.currentScene;
+		}
+		return os << "Null scene";
+    }
+
 private:
-	std::unique_ptr<Scene> currentScene;
-	UserInput &userIn;
+	Scene* currentScene = nullptr;
+	UserInput& userIn;
 	Renderer& renderer;
+};
+
+template <>
+struct std::formatter<SceneManager> : std::formatter<std::string> {
+	auto format(const SceneManager& sm, std::format_context& ctxt) const {
+		std::ostringstream oss;
+		oss << sm;
+		return std::formatter<std::string>::format(oss.str(), ctxt);
+	}
 };

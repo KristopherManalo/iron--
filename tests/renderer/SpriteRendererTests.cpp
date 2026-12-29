@@ -19,6 +19,9 @@
 #include <types/SpriteUV.h>
 #include <glm/gtc/matrix_transform.hpp>
 #include <optional>
+#include <functional>
+#include <stdexcept>
+#include <types/SceneSheet.h>
 
 
 namespace RendererTests {
@@ -175,6 +178,70 @@ namespace RendererTests {
 			uint32_t spriteIndex = 0
 		) {
 			return { position, scale, rotation, tint, spriteIndex };
+		}
+
+		// Records draw commands inside a render pass backed by a
+		// framebuffer created from the first swapchain image view,
+		// mirroring how Renderer::recordCommandBuffer drives the
+		// sprite renderer. The command buffer is only recorded,
+		// not submitted, so this verifies recording does not throw.
+		void recordInRenderPass(
+			const std::function<void(VkCommandBuffer, uint32_t)>& draw,
+			uint32_t currentFrame = 0
+		) {
+			VkCommandBuffer commandBuffer = ctxt.getCommandBuffer(currentFrame);
+			ASSERT_EQ(vkResetCommandBuffer(commandBuffer, 0), VK_SUCCESS);
+
+			VkCommandBufferBeginInfo beginInfo{
+				.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO
+			};
+			ASSERT_EQ(vkBeginCommandBuffer(commandBuffer, &beginInfo), VK_SUCCESS);
+
+			VkFramebuffer framebuffer = VK_NULL_HANDLE;
+			VkFramebufferCreateInfo framebufferInfo{
+				.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
+				.renderPass = renderPassManager.getMainRenderPass(),
+				.attachmentCount = 1,
+				.pAttachments = &ctxt.getSwapChainImageViews()[0],
+				.width = ctxt.getSwapChainExtent().width,
+				.height = ctxt.getSwapChainExtent().height,
+				.layers = 1
+			};
+			ASSERT_EQ(
+				vkCreateFramebuffer(
+					ctxt.getDevice(),
+					&framebufferInfo,
+					nullptr,
+					&framebuffer
+				),
+				VK_SUCCESS
+			);
+
+			VkClearValue clearValue{
+				.color = {{ 0.05f, 0.05f, 0.08f, 1.0f }}
+			};
+			VkRenderPassBeginInfo renderPassInfo{
+				.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
+				.renderPass = renderPassManager.getMainRenderPass(),
+				.framebuffer = framebuffer,
+				.renderArea = {
+					.offset = { 0, 0 },
+					.extent = ctxt.getSwapChainExtent()
+				},
+				.clearValueCount = 1,
+				.pClearValues = &clearValue
+			};
+			vkCmdBeginRenderPass(
+				commandBuffer,
+				&renderPassInfo,
+				VK_SUBPASS_CONTENTS_INLINE
+			);
+
+			draw(commandBuffer, currentFrame);
+
+			vkCmdEndRenderPass(commandBuffer);
+			ASSERT_EQ(vkEndCommandBuffer(commandBuffer), VK_SUCCESS);
+			vkDestroyFramebuffer(ctxt.getDevice(), framebuffer, nullptr);
 		}
 	};
 
@@ -532,6 +599,395 @@ namespace RendererTests {
 			batch->instances[columns*rows-1].position,
 			expectedInstances[columns*rows-1].position
 		);
+	}
+
+	TEST_F(SpriteRendererTest, addInstanceCollectionWithScreenSpace) {
+		auto screenOpt = spriteRenderer->addInstanceCollection(
+			tempSheet,
+			RenderSpace::Screen
+		);
+		ASSERT_TRUE(screenOpt.has_value());
+		uint32_t screen = *screenOpt;
+		EXPECT_NE(screen, ic1);
+
+		auto amount = spriteRenderer->getBatchAmount(tempSheet, screen);
+		ASSERT_TRUE(amount.has_value());
+		EXPECT_EQ(amount.value(), 0);
+
+		auto batch = spriteRenderer->getBatch(tempSheet, screen);
+		ASSERT_NE(batch, nullptr);
+		EXPECT_EQ(batch->space, RenderSpace::Screen);
+		EXPECT_TRUE(batch->instances.empty());
+
+		const auto instance = makeSprite({ 1.0f, 2.0f, 3.0f });
+		auto id = spriteRenderer->addSprite(tempSheet, screen, instance);
+		EXPECT_EQ(id.sheetIndex, tempSheet);
+		EXPECT_EQ(id.instanceIndex, screen);
+
+		EXPECT_EQ(spriteRenderer->getBatchAmount(tempSheet, screen).value(), 1);
+		EXPECT_EQ(batch->instances.at(0), instance);
+	}
+
+	TEST_F(SpriteRendererTest, loadSpriteSheetThrowsWhenSpritesEmpty) {
+		EXPECT_THROW(
+			spriteRenderer->loadSpriteSheet(
+				"assets/sprites/test.png",
+				std::vector<SpriteUV>{}
+			),
+			std::invalid_argument
+		);
+
+		// The failed load must not consume a sheet index.
+		const std::vector<SpriteUV> singleSprite = {
+			{ { 0.0f, 0.0f }, { 1.0f, 1.0f } }
+		};
+		EXPECT_EQ(
+			spriteRenderer->loadSpriteSheet(
+				"assets/sprites/test.png",
+				singleSprite
+			),
+			1
+		);
+	}
+
+	TEST_F(SpriteRendererTest, loadSpriteSheetWithCustomMaxInstances) {
+		const std::vector<SpriteUV> atlasSprites = {
+			{ { 0.0f, 0.0f }, { 1.0f, 1.0f } }
+		};
+		uint32_t sheet = spriteRenderer->loadSpriteSheet(
+			"assets/sprites/test.png",
+			atlasSprites,
+			2
+		);
+		auto collectionOpt = spriteRenderer->addInstanceCollection(sheet);
+		ASSERT_TRUE(collectionOpt.has_value());
+		uint32_t collection = *collectionOpt;
+
+		EXPECT_NO_THROW(spriteRenderer->addSprite(
+			sheet, collection, makeSprite({ 0.0f, 0.0f, 0.0f })
+		));
+		EXPECT_NO_THROW(spriteRenderer->addSprite(
+			sheet, collection, makeSprite({ 1.0f, 0.0f, 0.0f })
+		));
+		EXPECT_THROW(
+			spriteRenderer->addSprite(
+				sheet, collection, makeSprite({ 2.0f, 0.0f, 0.0f })
+			),
+			std::length_error
+		);
+		EXPECT_EQ(
+			spriteRenderer->getBatchAmount(sheet, collection).value(),
+			2
+		);
+	}
+
+	TEST_F(SpriteRendererTest, loadSpriteSheetDefaultsTo252Instances) {
+		const std::vector<SpriteUV> atlasSprites = {
+			{ { 0.0f, 0.0f }, { 1.0f, 1.0f } }
+		};
+		uint32_t sheet = spriteRenderer->loadSpriteSheet(
+			"assets/sprites/test.png",
+			atlasSprites
+		);
+		auto collectionOpt = spriteRenderer->addInstanceCollection(sheet);
+		ASSERT_TRUE(collectionOpt.has_value());
+		uint32_t collection = *collectionOpt;
+
+		for (uint32_t i = 0; i < 252; ++i) {
+			EXPECT_NO_THROW(spriteRenderer->addSprite(
+				sheet,
+				collection,
+				makeSprite({ static_cast<float>(i), 0.0f, 0.0f })
+			));
+		}
+		EXPECT_THROW(
+			spriteRenderer->addSprite(
+				sheet, collection, makeSprite({ 252.0f, 0.0f, 0.0f })
+			),
+			std::length_error
+		);
+		EXPECT_EQ(
+			spriteRenderer->getBatchAmount(sheet, collection).value(),
+			252
+		);
+	}
+
+	TEST_F(SpriteRendererTest, addSpriteThrowsWhenSpriteIndexOutOfRange) {
+		// The fixture atlas has four sprites, so indices 0-3 are valid.
+		EXPECT_THROW(
+			spriteRenderer->addSprite(
+				tempSheet,
+				ic1,
+				makeSprite(
+					{ 0.0f, 0.0f, 0.0f },
+					{ 1.0f, 1.0f },
+					0.0f,
+					{ 1.0f, 1.0f, 1.0f, 1.0f },
+					4
+				)
+			),
+			std::out_of_range
+		);
+		EXPECT_THROW(
+			spriteRenderer->addSprite(
+				tempSheet,
+				ic1,
+				makeSprite(
+					{ 0.0f, 0.0f, 0.0f },
+					{ 1.0f, 1.0f },
+					0.0f,
+					{ 1.0f, 1.0f, 1.0f, 1.0f },
+					UINT32_MAX
+				)
+			),
+			std::out_of_range
+		);
+		EXPECT_EQ(spriteRenderer->getBatchAmount(tempSheet, ic1).value(), 0);
+	}
+
+	TEST_F(SpriteRendererTest, getSpriteReturnsNullptrForInvalidIds) {
+		EXPECT_EQ(
+			spriteRenderer->getSprite({ 999, ic1, 0 }),
+			nullptr
+		);
+		EXPECT_EQ(
+			spriteRenderer->getSprite({ tempSheet, ic1, UINT32_MAX }),
+			nullptr
+		);
+		EXPECT_EQ(
+			spriteRenderer->getSprite({ tempSheet, ic1, 999 }),
+			nullptr
+		);
+
+		auto id = spriteRenderer->addSprite(
+			tempSheet, ic1, makeSprite({ 1.0f, 2.0f, 3.0f })
+		);
+		ASSERT_NE(spriteRenderer->getSprite(id), nullptr);
+		ASSERT_TRUE(spriteRenderer->removeSprite(id));
+		EXPECT_EQ(spriteRenderer->getSprite(id), nullptr);
+	}
+
+	TEST_F(SpriteRendererTest, removeSpriteReturnsFalseForUnknownIds) {
+		EXPECT_FALSE(spriteRenderer->removeSprite({ tempSheet, ic1, UINT32_MAX }));
+		EXPECT_FALSE(spriteRenderer->removeSprite({ tempSheet, ic1, 999 }));
+		EXPECT_FALSE(spriteRenderer->removeSprite({ 999, ic1, 0 }));
+	}
+
+	TEST_F(SpriteRendererTest, getBatchAndBatchAmountReturnNullForInvalidIndices) {
+		EXPECT_FALSE(spriteRenderer->getBatchAmount(999, ic1).has_value());
+		EXPECT_FALSE(spriteRenderer->getBatchAmount(tempSheet, 999).has_value());
+		EXPECT_EQ(spriteRenderer->getBatch(999, ic1), nullptr);
+		EXPECT_EQ(spriteRenderer->getBatch(tempSheet, 999), nullptr);
+		EXPECT_EQ(spriteRenderer->getBatch(999, 999), nullptr);
+	}
+
+	TEST_F(SpriteRendererTest, updateInstanceBuffersAfterAddingSprites) {
+		// Empty collections are safe to update for every frame.
+		for (uint32_t frame = 0; frame < VkContext::MAX_FRAMES_IN_FLIGHT; ++frame) {
+			EXPECT_NO_THROW(spriteRenderer->updateInstanceBuffers(frame));
+		}
+
+		spriteRenderer->addSprite(tempSheet, ic1, makeSprite({ 1.0f, 0.0f, 0.0f }));
+		for (uint32_t frame = 0; frame < VkContext::MAX_FRAMES_IN_FLIGHT; ++frame) {
+			EXPECT_NO_THROW(spriteRenderer->updateInstanceBuffers(frame));
+		}
+		// A second update after the dirty flags are cleared is a no-op.
+		for (uint32_t frame = 0; frame < VkContext::MAX_FRAMES_IN_FLIGHT; ++frame) {
+			EXPECT_NO_THROW(spriteRenderer->updateInstanceBuffers(frame));
+		}
+	}
+
+	TEST_F(SpriteRendererTest, reinitializePreservesSheetsAndCollections) {
+		auto id = spriteRenderer->addSprite(
+			tempSheet, ic1, makeSprite({ 1.0f, 2.0f, 3.0f })
+		);
+		EXPECT_NO_THROW(spriteRenderer->reinitialize());
+
+		EXPECT_EQ(spriteRenderer->getBatchAmount(tempSheet, ic1).value(), 1);
+		ASSERT_NE(spriteRenderer->getSprite(id), nullptr);
+		EXPECT_EQ(spriteRenderer->getSprite(id)->position, glm::vec3(1.0f, 2.0f, 3.0f));
+
+		spriteRenderer->addSprite(tempSheet, ic1, makeSprite({ 4.0f, 0.0f, 0.0f }));
+		EXPECT_EQ(spriteRenderer->getBatchAmount(tempSheet, ic1).value(), 2);
+		EXPECT_NO_THROW(spriteRenderer->updateInstanceBuffers(0));
+	}
+
+	TEST_F(SpriteRendererTest, drawRecordsWorldSprites) {
+		spriteRenderer->addSprite(tempSheet, ic1, makeSprite({ 1.0f, 0.0f, 0.0f }));
+		spriteRenderer->updateInstanceBuffers(0);
+
+		recordInRenderPass(
+			[&](VkCommandBuffer commandBuffer, uint32_t frame) {
+				spriteRenderer->draw(commandBuffer, frame);
+			}
+		);
+
+		std::vector<SceneSheet> toDraw = {
+			{ tempSheet, { ic1 } }
+		};
+		recordInRenderPass(
+			[&](VkCommandBuffer commandBuffer, uint32_t frame) {
+				spriteRenderer->draw(
+					commandBuffer,
+					frame,
+					std::span<const SceneSheet>(toDraw)
+				);
+			}
+		);
+
+		// An empty selection records no draws.
+		std::vector<SceneSheet> empty;
+		recordInRenderPass(
+			[&](VkCommandBuffer commandBuffer, uint32_t frame) {
+				spriteRenderer->draw(
+					commandBuffer,
+					frame,
+					std::span<const SceneSheet>(empty)
+				);
+			}
+		);
+
+		// An out-of-range sheet in the selection stops the loop
+		// instead of dereferencing a sheet.
+		std::vector<SceneSheet> invalid = {
+			{ 999, { 0 } }
+		};
+		recordInRenderPass(
+			[&](VkCommandBuffer commandBuffer, uint32_t frame) {
+				spriteRenderer->draw(
+					commandBuffer,
+					frame,
+					std::span<const SceneSheet>(invalid)
+				);
+			}
+		);
+	}
+
+	TEST_F(SpriteRendererTest, drawScreenSpaceThrowsForWorldCollection) {
+		// The space check happens before any command is recorded,
+		// so a null command buffer is safe here.
+		std::vector<SceneSheet> world = {
+			{ tempSheet, { ic1 } }
+		};
+		EXPECT_THROW(
+			spriteRenderer->drawScreenSpace(
+				VK_NULL_HANDLE,
+				0,
+				std::span<const SceneSheet>(world)
+			),
+			std::runtime_error
+		);
+
+		// Out-of-range sheets and empty screen collections return
+		// without recording commands.
+		std::vector<SceneSheet> invalid = {
+			{ 999, { 0 } }
+		};
+		EXPECT_NO_THROW(
+			spriteRenderer->drawScreenSpace(
+				VK_NULL_HANDLE,
+				0,
+				std::span<const SceneSheet>(invalid)
+			)
+		);
+
+		auto screenOpt = spriteRenderer->addInstanceCollection(
+			tempSheet,
+			RenderSpace::Screen
+		);
+		ASSERT_TRUE(screenOpt.has_value());
+		std::vector<SceneSheet> emptyScreen = {
+			{ tempSheet, { *screenOpt } }
+		};
+		EXPECT_NO_THROW(
+			spriteRenderer->drawScreenSpace(
+				VK_NULL_HANDLE,
+				0,
+				std::span<const SceneSheet>(emptyScreen)
+			)
+		);
+	}
+
+	TEST_F(SpriteRendererTest, drawScreenSpaceRecordsScreenSprites) {
+		auto firstScreenOpt = spriteRenderer->addInstanceCollection(
+			tempSheet,
+			RenderSpace::Screen
+		);
+		ASSERT_TRUE(firstScreenOpt.has_value());
+		uint32_t firstScreen = *firstScreenOpt;
+		spriteRenderer->addSprite(tempSheet, firstScreen, makeSprite({ 1.0f, 0.0f, 0.0f }));
+
+		auto secondScreenOpt = spriteRenderer->addInstanceCollection(
+			tempSheet,
+			RenderSpace::Screen
+		);
+		ASSERT_TRUE(secondScreenOpt.has_value());
+		uint32_t secondScreen = *secondScreenOpt;
+		spriteRenderer->addSprite(tempSheet, secondScreen, makeSprite({ 2.0f, 0.0f, 0.0f }));
+
+		spriteRenderer->updateInstanceBuffers(0);
+
+		std::vector<SceneSheet> screenDraw = {
+			{ tempSheet, { firstScreen, secondScreen } }
+		};
+		recordInRenderPass(
+			[&](VkCommandBuffer commandBuffer, uint32_t frame) {
+				spriteRenderer->drawScreenSpace(
+					commandBuffer,
+					frame,
+					std::span<const SceneSheet>(screenDraw)
+				);
+			}
+		);
+	}
+
+	TEST_F(SpriteRendererTest, cleanupClearsSheets) {
+		spriteRenderer->addSprite(tempSheet, ic1, makeSprite());
+		EXPECT_NO_THROW(spriteRenderer->cleanup());
+
+		EXPECT_FALSE(spriteRenderer->getBatchAmount(tempSheet, ic1).has_value());
+		EXPECT_EQ(spriteRenderer->getBatch(tempSheet, ic1), nullptr);
+		EXPECT_FALSE(spriteRenderer->addInstanceCollection(tempSheet).has_value());
+		EXPECT_EQ(spriteRenderer->getSprite({ tempSheet, ic1, 0 }), nullptr);
+		EXPECT_FALSE(spriteRenderer->removeSprite({ tempSheet, ic1, 0 }));
+
+		// Cleanup is idempotent; TearDown calls it again.
+		EXPECT_NO_THROW(spriteRenderer->cleanup());
+	}
+
+	TEST_F(SpriteRendererTest, loadAndUseSheetBeforeInitialize) {
+		auto local = std::make_unique<SpriteRenderer>(ctxt, renderPassManager);
+
+		const std::vector<SpriteUV> atlasSprites = {
+			{ { 0.0f, 0.0f }, { 1.0f, 1.0f } }
+		};
+		uint32_t sheet = local->loadSpriteSheet(
+			"assets/sprites/test.png",
+			atlasSprites
+		);
+		EXPECT_EQ(sheet, 0);
+
+		auto collectionOpt = local->addInstanceCollection(sheet);
+		ASSERT_TRUE(collectionOpt.has_value());
+		uint32_t collection = *collectionOpt;
+
+		auto id = local->addSprite(
+			sheet, collection, makeSprite({ 1.0f, 2.0f, 3.0f })
+		);
+		EXPECT_EQ(id.sheetIndex, sheet);
+		EXPECT_EQ(id.instanceIndex, collection);
+
+		local->initialize(uniformBuffers, uniformBuffers2);
+		EXPECT_EQ(local->getBatchAmount(sheet, collection).value(), 1);
+		EXPECT_NO_THROW(local->updateInstanceBuffers(0));
+
+		recordInRenderPass(
+			[&](VkCommandBuffer commandBuffer, uint32_t frame) {
+				local->draw(commandBuffer, frame);
+			}
+		);
+
+		local->cleanup();
 	}
 }
 

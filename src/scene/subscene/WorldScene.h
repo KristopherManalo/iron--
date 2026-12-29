@@ -10,12 +10,12 @@ public:
 
     WorldScene(
         std::string name
-    ) : Scene(name) {
-    }
+    );
 
-    void update(float deltaTime, UserInput userIn) {
-        Scene::update(deltaTime, userIn);
-    }
+    void update(
+        float deltaTime, 
+        UserInput userIn
+    ) override;
 
 private:
 };

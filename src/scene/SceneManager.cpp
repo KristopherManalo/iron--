@@ -14,18 +14,21 @@ SceneManager::SceneManager(
     renderer(renderer){
 }
 
-std::unique_ptr<Scene> SceneManager::setScene(
-    std::unique_ptr<Scene> scene
+void SceneManager::setScene(
+    Scene* scene
 ) {
-    std::unique_ptr<Scene> oldScene = std::move(currentScene);
-    currentScene = std::move(scene);
-    return oldScene;
+    currentScene = scene;
 }
 
 void SceneManager::update(
-    float deltaTime
+    float deltaTime,
+    UserInput userIn
 ) {
-    
+    currentScene->update(deltaTime, userIn);
+}
+
+Scene* const SceneManager::getScene() {
+    return currentScene;
 }
 
 const std::string& SceneManager::getName() const {
@@ -34,4 +37,8 @@ const std::string& SceneManager::getName() const {
 
 const std::span<const uint32_t> SceneManager::getIds() const {
     return currentScene->getIds();
+}
+
+const std::span<const SceneSheet> SceneManager::getToDraw() {
+    return currentScene->getToDraw();
 }

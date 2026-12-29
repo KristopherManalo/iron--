@@ -620,11 +620,15 @@ void Renderer::recordCommandBuffer(
 		currentFrame,
 		toDraw
 	);
+	std::vector<SceneSheet> screenDraw{
+		{ debugOverlay.getSheetIndex(),{ 0 } }
+	};
 	spriteRenderer.drawScreenSpace(
 		commandBuffer,
 		currentFrame,
-		std::array<uint32_t, 1>{ debugOverlay.getSheetIndex() },
-		std::array<uint32_t, 1>{ 0 }
+		screenDraw
+		//std::array<uint32_t, 1>{ debugOverlay.getSheetIndex() },
+		//std::array<uint32_t, 1>{ 0 }
 	);
 
 	vkCmdWriteTimestamp(

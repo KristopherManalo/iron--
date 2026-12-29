@@ -36,7 +36,8 @@ private:
 	Renderer renderer;
 	SceneManager currScene;
 
-	std::vector<Scene> scenes;
+	//std::vector<Scene> scenes;
+	std::vector<std::unique_ptr<Scene>> scenes;
 
 	struct FrameSample {
 		std::chrono::steady_clock::time_point timestamp;

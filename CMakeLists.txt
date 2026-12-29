@@ -32,6 +32,7 @@ add_library(imm_core STATIC
     src/types/SceneSheet.h
 
     src/scene/subscene/WorldScene.h
+    src/scene/subscene/WorldScene.cpp
     
     src/scene/Camera.h
     src/scene/Camera.cpp
