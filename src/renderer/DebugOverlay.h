@@ -77,6 +77,13 @@ public:
 
 	uint32_t getSheetIndex() const;
 private:
+	// Rebuilds every row from the current extent/margins.
+	void initRows();
+	// Restores only the cursors consumed by printLeft/printRight.
+	// yPosition depends only on the (constant) row height, so it
+	// does not need to be recomputed on every draw().
+	void resetRowCursors();
+
 	VkContext& ctxt;
 	SpriteRenderer& renderer;
 	std::unique_ptr<BitmapFont> font;
@@ -85,13 +92,23 @@ private:
 
 	std::vector<SpriteID> glyphIDs;
 	std::vector<SpriteInstance> instances;
+	// Instances as last flushed to the renderer, aligned with
+	// glyphIDs. Lets draw() skip glyphs whose instance did not
+	// change instead of calling renderer.getSprite() (a hash
+	// lookup that also marks the batch dirty) for every glyph.
+	std::vector<SpriteInstance> submitted;
 
-	uint32_t overlayInstanceIndex;
+	// Direct char -> glyph index lookup, built once in loadFont().
+	// -1 means "no glyph". Replaces a std::unordered_map lookup
+	// (and std::optional) for every character printed every frame.
+	std::array<int32_t, 256> glyphIndexByChar{};
+
+	uint32_t sheetIndex = 0;
+	uint32_t overlayInstanceIndex = 0;
 
 	float leftMargin = 20.0f;
 	float rightMargin = 20.0f;
 	float rowHeight = DEBUG_CHAR_WIDTH + DEBUG_LINE_PADDING;
 
-	//std::array<float, ROW_NUMBERS> rows;
-	std::vector<DebugRow> rows;
+	std::array<DebugRow, ROW_NUMBERS> rows;
 };

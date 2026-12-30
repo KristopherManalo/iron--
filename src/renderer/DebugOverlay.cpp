@@ -10,52 +10,44 @@
 #include <types/SpriteInstance.h>
 #include <iostream>
 #include <cstdint>
+#include <algorithm>
 #include <format>
-#include <types/SpriteSheet.h>
 #include <stdexcept>
-#include <ranges>
 #include <vulkan/vulkan_core.h>
 
+namespace {
+	// Every glyph uses the same size/rotation.
+	constexpr glm::vec2 GLYPH_SIZE{DEBUG_CHAR_WIDTH, DEBUG_CHAR_HEIGHT};
+}
 
 DebugOverlay::DebugOverlay(
 	VkContext& ctxt,
 	SpriteRenderer& renderer
-) : ctxt(ctxt), 
+) : ctxt(ctxt),
 	renderer(renderer) {
-	//for (size_t i = 0; i < ROW_NUMBERS	; ++i) {
-	//	rows[i] = i*rowHeight;
-	//}
-	rows.resize(ROW_NUMBERS);
-	for (size_t i = 0; i < rows.size(); ++i) {
-		rows[i] = DebugRow{
-			.leftCursor = leftMargin,
-			.rightCursor = 720.0f - rightMargin,
-			.yPosition = i * rowHeight + DEBUG_CHAR_HEIGHT
-		};
-	}
-	this;
+	glyphIndexByChar.fill(-1);
+	recreateRows();
 }
 
 DebugOverlay::~DebugOverlay() {
 	cleanup();
 }
 
-
 void DebugOverlay::loadFont(
 	std::string& path,
 	std::vector<SpriteUV> sprites,
 	std::string& characters
 ) {
-	uint32_t sheetIndex = renderer.loadSpriteSheet(
-		path, 
+	// Remove sprites staged against a previous font sheet, if any.
+	if (!glyphIDs.empty()) {
+		clear();
+	}
+
+	sheetIndex = renderer.loadSpriteSheet(
+		path,
 		sprites,
-		//RenderSpace::Screen,
 		100000
 	);
-
-	if (font != nullptr) {
-		font.reset();
-	}
 
 	font = std::make_unique<BitmapFont>(
 		characters,
@@ -63,27 +55,50 @@ void DebugOverlay::loadFont(
 		sprites
 	);
 
-	overlayInstanceIndex 
-		= *renderer.addInstanceCollection(
-			sheetIndex, 
-			RenderSpace::Screen
-		);
+	// Build the direct lookup once; print*() then never hash.
+	glyphIndexByChar.fill(-1);
+	for (size_t i = 0; i < characters.size(); ++i) {
+		if (characters[i] == '\0') {
+			continue;
+		}
+		// Last duplicate wins, matching BitmapFont::characterMap.
+		glyphIndexByChar[static_cast<unsigned char>(characters[i])]
+			= static_cast<int32_t>(i);
+	}
+
+	auto collection = renderer.addInstanceCollection(
+		sheetIndex,
+		RenderSpace::Screen
+	);
+	if (collection.has_value()) {
+		overlayInstanceIndex = *collection;
+	}
 }
 
 void DebugOverlay::cleanup() {
 	font.reset();
+	glyphIndexByChar.fill(-1);
 }
 
-void DebugOverlay::recreateRows() {
-	rows.resize(ROW_NUMBERS);
-	//std::cout << "Extent width = " << ctxt.getSwapChainExtent().width << std::endl;
+void DebugOverlay::initRows() {
 	for (size_t i = 0; i < rows.size(); ++i) {
 		rows[i] = DebugRow{
 			.leftCursor = leftMargin,
-			.rightCursor = extent.width - rightMargin,
-			.yPosition = i * rowHeight + DEBUG_CHAR_HEIGHT
+			.rightCursor = static_cast<float>(extent.width) - rightMargin,
+			.yPosition = static_cast<float>(i) * rowHeight + DEBUG_CHAR_HEIGHT
 		};
 	}
+}
+
+void DebugOverlay::resetRowCursors() {
+	for (auto& row : rows) {
+		row.leftCursor = leftMargin;
+		row.rightCursor = static_cast<float>(extent.width) - rightMargin;
+	}
+}
+
+void DebugOverlay::recreateRows() {
+	initRows();
 }
 
 void DebugOverlay::resize(VkExtent2D newExtent) {
@@ -99,30 +114,35 @@ void DebugOverlay::print(
 	glm::vec2 position,
 	glm::vec4 color
 ) {
+	if (!font) {
+		return;
+	}
+	instances.reserve(instances.size() + text.size());
 	glm::vec2 cursor = position;
 	for (char c : text) {
 		if (c == ' ') {
-			cursor = { cursor.x + DEBUG_SPACE_OFFSET, cursor.y };
+			cursor.x += DEBUG_SPACE_OFFSET;
 			continue;
 		}
 
-		auto index = font->getGlyphIndex(c);
-
-		if (!index.has_value()) {
-			std::cout << std::format("could not find {}", c) << std::endl;
+		int32_t index = glyphIndexByChar[static_cast<unsigned char>(c)];
+		if (index < 0) {
+#ifndef NDEBUG
+			std::cerr << "DebugOverlay: could not find '" << c << "'\n";
+#endif
 			continue;
 		}
 
 		instances.push_back(
 			SpriteInstance{
-				glm::vec3(cursor, 0.0f),
-				glm::vec2(DEBUG_CHAR_WIDTH, DEBUG_CHAR_HEIGHT),
+				glm::vec3{cursor.x, cursor.y, 0.0f},
+				GLYPH_SIZE,
 				0.0f,
 				color,
-				*index
+				static_cast<uint32_t>(index)
 			}
 		);
-		cursor = { cursor.x + DEBUG_CHAR_OFFSET, cursor.y };
+		cursor.x += DEBUG_CHAR_OFFSET;
 	}
 }
 
@@ -131,27 +151,37 @@ void DebugOverlay::printLeft(
 	int row,
 	glm::vec4 color
 ) {
+	if (!font || row < 0 || row >= ROW_NUMBERS) {
+		return;
+	}
+	instances.reserve(instances.size() + text.size());
+	DebugRow& rowRef = rows[row];
+	float cursor = rowRef.leftCursor;
+	float y = rowRef.yPosition;
 	for (char c : text) {
 		if (c == ' ') {
-			rows[row].leftCursor += DEBUG_SPACE_OFFSET;
+			cursor += DEBUG_SPACE_OFFSET;
 			continue;
 		}
-		auto index = font->getGlyphIndex(c);
-		if (!index.has_value()) {
-			std::cout << std::format("could not find {}", c) << std::endl;
+		int32_t index = glyphIndexByChar[static_cast<unsigned char>(c)];
+		if (index < 0) {
+#ifndef NDEBUG
+			std::cerr << "DebugOverlay: could not find '" << c << "'\n";
+#endif
 			continue;
 		}
 		instances.push_back(
 			SpriteInstance{
-				glm::vec3(rows[row].leftCursor, rows[row].yPosition, 0.0f),
-				glm::vec2(DEBUG_CHAR_WIDTH, DEBUG_CHAR_HEIGHT),
+				glm::vec3{cursor, y, 0.0f},
+				GLYPH_SIZE,
 				0.0f,
 				color,
-				*index
+				static_cast<uint32_t>(index)
 			}
 		);
-		rows[row].leftCursor += DEBUG_CHAR_OFFSET;
+		cursor += DEBUG_CHAR_OFFSET;
 	}
+	rowRef.leftCursor = cursor;
 }
 
 void DebugOverlay::printRight(
@@ -159,71 +189,78 @@ void DebugOverlay::printRight(
 	int row,
 	glm::vec4 color
 ) {
-	//std::cout
-	//	<< "Swapchain extent: "
-	//	<< ctxt.getSwapChainExtent().width << "x"
-	//	<< ctxt.getSwapChainExtent().height
-	//	<< "\nRight cursor: " << rows[row].rightCursor
-	//	<< "\nScreen projection width: " << "idk"
-	//	<< std::endl;
-	for (char c : text | std::views::reverse) {
+	if (!font || row < 0 || row >= ROW_NUMBERS) {
+		return;
+	}
+	instances.reserve(instances.size() + text.size());
+	DebugRow& rowRef = rows[row];
+	float cursor = rowRef.rightCursor;
+	float y = rowRef.yPosition;
+	for (int i = static_cast<int>(text.size()) - 1; i >= 0; --i) {
+		char c = text[i];
 		if (c == ' ') {
-			rows[row].rightCursor -= DEBUG_SPACE_OFFSET;
+			cursor -= DEBUG_SPACE_OFFSET;
 			continue;
 		}
-		auto index = font->getGlyphIndex(c);
-		if (!index.has_value()) {
-			std::cout << std::format("could not find {}", c) << std::endl;
+		int32_t index = glyphIndexByChar[static_cast<unsigned char>(c)];
+		if (index < 0) {
+#ifndef NDEBUG
+			std::cerr << "DebugOverlay: could not find '" << c << "'\n";
+#endif
 			continue;
 		}
 		instances.push_back(
 			SpriteInstance{
-				glm::vec3(rows[row].rightCursor, rows[row].yPosition, 0.0f),
-				glm::vec2(DEBUG_CHAR_WIDTH, DEBUG_CHAR_HEIGHT),
+				glm::vec3{cursor, y, 0.0f},
+				GLYPH_SIZE,
 				0.0f,
 				color,
-				*index
+				static_cast<uint32_t>(index)
 			}
 		);
-		rows[row].rightCursor -= DEBUG_CHAR_OFFSET;
+		cursor -= DEBUG_CHAR_OFFSET;
 	}
+	rowRef.rightCursor = cursor;
 }
 
 void DebugOverlay::draw() {
-	const uint32_t sheetIndex = font->getSpriteSheetIndex();
+	if (!font) {
+		instances.clear();
+		return;
+	}
 
-	for (size_t i = 0; i < instances.size(); ++i) {
-		if (i < glyphIDs.size()) {
-			SpriteInstance* sprite = renderer.getSprite(glyphIDs[i]);
-			if (!sprite) {
-				throw std::runtime_error(
-					"DebugOverlay: failed to retrieve sprite"
-				);
-			}
-			if (*sprite != instances[i]) {
-				*sprite = instances[i];
-			}
+	const size_t common = std::min(instances.size(), glyphIDs.size());
+	for (size_t i = 0; i < common; ++i) {
+		// Unchanged glyph: skip the renderer lookup entirely.
+		// (getSprite() marks the batch dirty even for unchanged
+		// glyphs, forcing a full instance-buffer re-upload.)
+		if (submitted[i] == instances[i]) {
+			continue;
 		}
-		else {
-			glyphIDs.push_back(
-				renderer.addSprite(sheetIndex, 0, instances[i])
+		SpriteInstance* sprite = renderer.getSprite(glyphIDs[i]);
+		if (!sprite) {
+			throw std::runtime_error(
+				"DebugOverlay: failed to retrieve sprite"
 			);
 		}
+		*sprite = instances[i];
+		submitted[i] = instances[i];
 	}
+
+	for (size_t i = common; i < instances.size(); ++i) {
+		glyphIDs.push_back(
+			renderer.addSprite(sheetIndex, overlayInstanceIndex, instances[i])
+		);
+		submitted.push_back(instances[i]);
+	}
+
 	while (glyphIDs.size() > instances.size()) {
 		renderer.removeSprite(glyphIDs.back());
 		glyphIDs.pop_back();
+		submitted.pop_back();
 	}
 
-	recreateRows();
-
-	//std::cout
-	//	<< "Overlay instances: " << instances.size()
-	//	<< ", tracked glyph IDs: " << glyphIDs.size()
-	//	<< ", font sheet sprites: "
-	//	<< renderer.getBatch(font->getSpriteSheetIndex())->size()
-	//	<< '\n';
-
+	resetRowCursors();
 	instances.clear();
 }
 
@@ -232,8 +269,10 @@ void DebugOverlay::clear() {
 		renderer.removeSprite(glyph);
 	}
 	glyphIDs.clear();
+	submitted.clear();
+	instances.clear();
 }
 
 uint32_t DebugOverlay::getSheetIndex() const {
-	return font->getSpriteSheetIndex();
+	return sheetIndex;
 }
