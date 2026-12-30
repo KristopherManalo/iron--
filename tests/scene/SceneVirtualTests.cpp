@@ -40,7 +40,7 @@ namespace SceneTests {
                 Scene::initialize();
             }
 
-            void update(float deltaTime, UserInput userIn) override {
+            void update(float deltaTime, UserInput& userIn) override {
                 Scene::update(deltaTime, userIn);
                 if (userIn.keys[GLFW_KEY_ENTER] == true) {
                     currentTime += deltaTime;
@@ -91,28 +91,40 @@ namespace SceneTests {
             expected[i] = i;
             scene->bindSheet(i);
         }
+        EXPECT_EQ(scene->getSheetCollections().size(), expectedSize);
 
-        for (size_t i = 0; i < expectedSize; ++i) {
-            EXPECT_EQ(scene->getSheets()[i], expected[i]);
-        }
-    
-        EXPECT_EQ(scene->getSheets().size(), expectedSize);
-
-        scene->bindSheet(2);
-        EXPECT_EQ(scene->getSheets().size(), expectedSize);
-
+        // should ne no op
         for (size_t i = 0; i < expectedSize; ++i) {
             expected[i] = i;
             scene->bindSheet(i);
         }
-        EXPECT_EQ(scene->getSheets().size(), expectedSize);
+        EXPECT_EQ(scene->getSheetCollections().size(), expectedSize);
 
+        // check that binded collection's sheet index
+        // is correct for all sheets
         for (size_t i = 0; i < expectedSize; ++i) {
-            EXPECT_EQ(scene->getSheets()[i], expected[i]);
+            EXPECT_EQ(scene->getSheetCollections()[i].sheetIndex, expected[i]);
+        }
+        EXPECT_EQ(scene->getSheetCollections().size(), expectedSize);
+
+        // no op again
+        for (size_t i = 0; i < expectedSize; ++i) {
+            expected[i] = i;
+            scene->bindSheet(i);
+        }
+        EXPECT_EQ(scene->getSheetCollections().size(), expectedSize);
+
+        // sheet index same after no op
+        for (size_t i = 0; i < expectedSize; ++i) {
+            EXPECT_EQ(scene->getSheetCollections()[i].sheetIndex, expected[i]);
         }
 
-        scene->bindSheets(std::span<const uint32_t>({ 0, 1, 2 }));
-        EXPECT_EQ(scene->getSheets().size(), expectedSize);
+        // remains same after no op span bind
+        scene->bindSheet(std::span<const uint32_t>({ 0, 1, 2 }));
+        EXPECT_EQ(scene->getSheetCollections().size(), expectedSize);
+        for (size_t i = 0; i < expectedSize; ++i) {
+            EXPECT_EQ(scene->getSheetCollections()[i].sheetIndex, expected[i]);
+        }
     }
 
     TEST_F(SceneVirtualTests, testBindSheets) {
@@ -120,28 +132,29 @@ namespace SceneTests {
         std::span<const uint32_t> expected({ 1, 5, 25, 500, 8382, 1020099 });
 
         uint32_t expectedSize = expected.size();
-        scene->bindSheets(expected);
+        scene->bindSheet(expected);
 
         for (size_t i = 0; i < expectedSize; ++i) {
-            EXPECT_EQ(scene->getSheets()[i], expected[i]);
+            //EXPECT_EQ(scene->getSheetsCollection()[i], expected[i]);
+            EXPECT_EQ(scene->getSheetCollections()[i].sheetIndex, expected[i]);
         }
-        EXPECT_EQ(scene->getSheets().size(), expectedSize);
+        EXPECT_EQ(scene->getSheetCollections().size(), expectedSize);
         scene->bindSheet(5);
-        EXPECT_EQ(scene->getSheets().size(), expectedSize);
+        EXPECT_EQ(scene->getSheetCollections().size(), expectedSize);
 
         for (auto i : expected) {
             scene->bindSheet(i);
         }
         for (size_t i = 0; i < expectedSize; ++i) {
-            EXPECT_EQ(scene->getSheets()[i], expected[i]);
+            EXPECT_EQ(scene->getSheetCollections()[i].sheetIndex, expected[i]);
         }
-        EXPECT_EQ(scene->getSheets().size(), expectedSize);
+        EXPECT_EQ(scene->getSheetCollections().size(), expectedSize);
 
-        scene->bindSheets(expected);
+        scene->bindSheet(expected);
         for (size_t i = 0; i < expectedSize; ++i) {
-            EXPECT_EQ(scene->getSheets()[i], expected[i]);
+            EXPECT_EQ(scene->getSheetCollections()[i].sheetIndex, expected[i]);
         }
-        EXPECT_EQ(scene->getSheets().size(), expectedSize);
+        EXPECT_EQ(scene->getSheetCollections().size(), expectedSize);
     }
 
     TEST_F(SceneVirtualTests, testUpdate) {

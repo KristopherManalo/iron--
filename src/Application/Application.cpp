@@ -25,6 +25,7 @@
 #include <types/SpriteInstance.h>
 #include <optional>
 #include <scene/subscene/WorldScene.h>
+#include <glm/fwd.hpp>
 
 Application::Application() 
     : currScene(userIn, renderer) {
@@ -281,7 +282,7 @@ void Application::mainLoop() {
         { mamboIndex, { *mamboInstance1 } }
     };
 
-    scenes[0]->bindSheets(
+    scenes[0]->bindSheet(
         std::array<const uint32_t,2>{
             { testSheetIndex, mamboIndex }
         }
@@ -298,7 +299,7 @@ void Application::mainLoop() {
 
         renderer.pollEvents();
         processMovement(deltaTime);
-        currScene.update(deltaTime, userIn);
+        currScene.update(deltaTime);
 
 #ifndef NDEBUG
         if (renderer.framebufferResized) {
@@ -309,7 +310,7 @@ void Application::mainLoop() {
 #endif
         //renderer.drawFrame(sceneSheets);
         renderer.drawFrame(currScene.getToDraw());
-        //renderer.drawFrame(scene.getIds());
+        //renderer.drawFrame(std::array<SceneSheet, 1>({ 2,{ 0 } }));
 
         if (elapsedTime > 50.0f) {
             calculateStats();

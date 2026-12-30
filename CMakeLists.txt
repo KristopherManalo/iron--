@@ -26,13 +26,7 @@ find_package(Vulkan REQUIRED)
 # ------------------------------------------------------
 
 add_library(imm_core STATIC
-    src/scene/Scene.h
-    src/scene/Scene.cpp
-
     src/types/SceneSheet.h
-
-    src/scene/subscene/WorldScene.h
-    src/scene/subscene/WorldScene.cpp
     
     src/scene/Camera.h
     src/scene/Camera.cpp
@@ -92,6 +86,11 @@ add_library(imm_graphics STATIC
     
     src/scene/SceneManager.h
     src/scene/SceneManager.cpp
+
+    src/scene/Scene.h
+    src/scene/Scene.cpp
+    src/scene/subscene/WorldScene.h
+    src/scene/subscene/WorldScene.cpp
 )
 
 target_include_directories(imm_graphics PUBLIC

@@ -14,8 +14,9 @@ public:
 
     void update(
         float deltaTime, 
-        UserInput userIn
+        UserInput& userIn
     ) override;
+
 
 private:
 };

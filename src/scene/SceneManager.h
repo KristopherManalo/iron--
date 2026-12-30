@@ -27,8 +27,7 @@ public:
 	);
 
 	void update(
-		float deltaTime,
-		UserInput userIn
+		float deltaTime
 	);
 
 	Scene* const getScene();
@@ -53,7 +52,7 @@ public:
 
 private:
 	Scene* currentScene = nullptr;
-	UserInput& userIn;
+	UserInput userIn;
 	Renderer& renderer;
 };
 
