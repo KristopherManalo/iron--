@@ -1,62 +1,81 @@
-#include "Scene.h"
 #include <scene/Scene.h>
-#include <string>
-#include <vector>
-#include <span>
-#include <cstdint>
+
 #include <algorithm>
-#include <types/UserInput.h>
-#include <types/SpriteInstance.h>
-#include <optional>
 #include <cassert>
-#include "types/SceneSheet.h"
-#include <iostream>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <types/SceneSheet.h>
+#include <types/SpriteInstance.h>
+#include <types/UserInput.h>
+
+namespace {
+
+// Finds the collection for a sheet, or returns end() if the
+// sheet has not been bound. All callers keep the same linear
+// search they previously did inline.
+auto findSheetCollection(
+    std::vector<SheetCollection>& collections,
+    uint32_t sheetIndex
+) {
+    return std::find_if(
+        collections.begin(),
+        collections.end(),
+        [sheetIndex](const SheetCollection& collection) {
+            return collection.sheetIndex == sheetIndex;
+        }
+    );
+}
+
+} // namespace
 
 const std::string& Scene::getName() const {
     return name;
 }
 
-void Scene::initialize() {}
+void Scene::initialize() {
+}
+
 void Scene::update(
     float deltaTime,
     UserInput& userIn
 ) {
+    (void)deltaTime;
+    (void)userIn;
 }
 
 void Scene::bindSheet(
     uint32_t sheetIndex
 ) {
-    // looks for sheetIndex
-    auto it = std::find_if(
-        sheetCollections.begin(),
-        sheetCollections.end(),
-        [sheetIndex](const SheetCollection& sc) {
-            return sc.sheetIndex == sheetIndex;
-    });
-    // if found
-    if (it != sheetCollections.end()) {
-        //std::cout << "did not bind sheet" << std::endl;
+    // Already bound: binding again is a no-op.
+    if (findSheetCollection(sheetCollections, sheetIndex)
+        != sheetCollections.end()) {
         return;
     }
-    // else bind new id
+
     sheetCollections.push_back(
-        SheetCollection{ 
+        SheetCollection{
             .sheetIndex = sheetIndex,
             .spriteInstances = {}
         }
     );
     toDraw.push_back(
-        SceneSheet {
+        SceneSheet{
             .sheetIndex = sheetIndex,
-            .collections = {},
+            .collections = {}
         }
     );
 }
+
 void Scene::bindSheet(
-    std::span<const uint32_t> sheetIDs
+    std::span<const uint32_t> sheetIndexes
 ) {
-    for (uint32_t id : sheetIDs) {
-        bindSheet(id);
+    for (uint32_t sheetIndex : sheetIndexes) {
+        bindSheet(sheetIndex);
     }
 }
 
@@ -64,25 +83,18 @@ void Scene::bindInstance(
     uint32_t sheetIndex,
     uint32_t instanceIndex
 ) {
-    auto it = std::find_if(
-        sheetCollections.begin(),
-        sheetCollections.end(),
-        [sheetIndex](const SheetCollection& sc) {
-            return sc.sheetIndex == sheetIndex;
-    });
-    // if not found
-    if (it == sheetCollections.end()) {
+    auto sheet = findSheetCollection(sheetCollections, sheetIndex);
+    if (sheet == sheetCollections.end()) {
         return;
     }
 
-    auto it2 = std::find_if(
-        it->boundInstances.begin(),
-        it->boundInstances.end(),
-        [instanceIndex](const uint32_t& i) {
-            return i == instanceIndex;
-    });
-    if (it2 == it->boundInstances.end()) {
-        it->boundInstances.push_back(instanceIndex);
+    // Already bound: binding again is a no-op.
+    if (std::find(
+            sheet->boundInstances.begin(),
+            sheet->boundInstances.end(),
+            instanceIndex
+        ) == sheet->boundInstances.end()) {
+        sheet->boundInstances.push_back(instanceIndex);
     }
 }
 
@@ -90,25 +102,21 @@ const std::optional<uint32_t> Scene::addInstanceCollection(
     uint32_t sheetIndex,
     RenderSpace space
 ) {
-    // looks for sheetIndex
-    auto it = std::find_if(
-        sheetCollections.begin(),
-        sheetCollections.end(),
-        [sheetIndex](const SheetCollection& sc) {
-            return sc.sheetIndex == sheetIndex;
-    });
-    // if not found
-    if (it == sheetCollections.end()) {
+    auto sheet = findSheetCollection(sheetCollections, sheetIndex);
+    if (sheet == sheetCollections.end()) {
         return std::nullopt;
     }
-    it->spriteInstances.push_back(
+
+    sheet->spriteInstances.push_back(
         SpriteInstances{
             .instances = {},
             .locations = {},
             .space = space
         }
     );
-    return static_cast<uint32_t>(it->spriteInstances.size() - 2);
+
+    // Index of the collection just added.
+    return static_cast<uint32_t>(sheet->spriteInstances.size() - 1);
 }
 
 const std::optional<SpriteID> Scene::addSprite(
@@ -116,24 +124,17 @@ const std::optional<SpriteID> Scene::addSprite(
     uint32_t instanceIndex,
     SpriteInstance instance
 ) {
-    // looks for sheetIndex
-    auto it = std::find_if(
-        sheetCollections.begin(),
-        sheetCollections.end(),
-        [sheetIndex](const SheetCollection& sc) {
-            return sc.sheetIndex == sheetIndex;
-    });
-    if (it == sheetCollections.end()) {
+    auto sheet = findSheetCollection(sheetCollections, sheetIndex);
+    if (sheet == sheetCollections.end()) {
         return std::nullopt;
     }
-    //it->spriteInstances[instanceIndex].instances.push_back({ instance });
-    uint32_t id = getID();
-    uint32_t location = static_cast<uint32_t>(
-        it->spriteInstances[instanceIndex].instances.size()
-    );
 
-    it->spriteInstances[instanceIndex].instances.push_back(instance);
-    it->spriteInstances[instanceIndex].locations.emplace(id, location);
+    auto& collection = sheet->spriteInstances[instanceIndex];
+    uint32_t id = getID();
+    uint32_t location = static_cast<uint32_t>(collection.instances.size());
+
+    collection.instances.push_back(instance);
+    collection.locations.emplace(id, location);
 
     return SpriteID{
         .sheetIndex = sheetIndex,
@@ -145,35 +146,43 @@ const std::optional<SpriteID> Scene::addSprite(
 bool Scene::removeSprite(
     SpriteID id
 ) {
-    auto it = std::find_if(
-        sheetCollections.begin(),
-        sheetCollections.end(),
-        [id](const SheetCollection& sc) {
-            return sc.sheetIndex == id.sheetIndex;
-    });
-    if (it == sheetCollections.end()) {
+    auto sheet = findSheetCollection(sheetCollections, id.sheetIndex);
+    if (sheet == sheetCollections.end()
+        || id.instanceIndex >= sheet->spriteInstances.size()) {
         return false;
     }
 
-    uint32_t lastIndex = static_cast<uint32_t>(
-        it->spriteInstances[id.instanceIndex].locations.size() - 1
-    );
+    auto& collection = sheet->spriteInstances[id.instanceIndex];
 
-    auto movedSprite = std::find_if(
-        it->spriteInstances[id.instanceIndex].locations.begin(),
-        it->spriteInstances[id.instanceIndex].locations.end(),
-        [lastIndex](const auto& entry) {
-            return entry.second == lastIndex;
-        }
-    );
+    // Unknown ID (including on an empty collection): nothing to remove.
+    auto locationIt = collection.locations.find(id.sheetID);
+    if (locationIt == collection.locations.end()) {
+        return false;
+    }
+    uint32_t location = locationIt->second;
+    uint32_t lastIndex = static_cast<uint32_t>(collection.instances.size() - 1);
 
-    assert(
-        movedSprite
-        != it->spriteInstances[id.instanceIndex].locations.end()
-    );
+    if (location != lastIndex) {
+        auto lastSprite = std::find_if(
+            collection.locations.begin(),
+            collection.locations.end(),
+            [lastIndex](const auto& entry) {
+                return entry.second == lastIndex;
+            }
+        );
 
-    it->spriteInstances[id.instanceIndex].instances.pop_back();
-    it->spriteInstances[id.instanceIndex].locations.erase(id.sheetID);
+        assert(lastSprite != collection.locations.end());
+
+        // The last sprite takes the deleted sprite's position.
+        collection.instances[location]
+            = std::move(collection.instances[lastIndex]);
+
+        // Update the moved sprite's location.
+        lastSprite->second = location;
+    }
+
+    collection.instances.pop_back();
+    collection.locations.erase(id.sheetID);
 
     return true;
 }
@@ -181,22 +190,20 @@ bool Scene::removeSprite(
 SpriteInstance& Scene::getSprite(
     SpriteID id
 ) {
-    return sheetCollections[id.sheetIndex]
-        .spriteInstances[id.instanceIndex]
-        .instances[id.sheetID];
+    auto& collection = sheetCollections[id.sheetIndex]
+        .spriteInstances[id.instanceIndex];
+    return collection.instances[id.sheetID];
 }
 
 const SpriteInstance& Scene::getSprite(
     SpriteID id
 ) const {
-    return sheetCollections[id.sheetIndex]
-        .spriteInstances[id.instanceIndex]
-        .instances[id.sheetID];
+    const auto& collection = sheetCollections[id.sheetIndex]
+        .spriteInstances[id.instanceIndex];
+    return collection.instances[id.sheetID];
 }
 
 const std::vector<uint32_t> Scene::getSheets() const {
-    //return ids;
-    //return null;
     return {};
 }
 
@@ -205,12 +212,9 @@ const std::span<const SceneSheet> Scene::getToDraw() const {
 }
 
 const uint32_t Scene::getID() {
-    uint32_t id = nextSpriteID;
-    nextSpriteID++;
-    return id;
+    return nextSpriteID++;
 }
 
-const std::span<const SheetCollection> 
-    Scene::getSheetCollections() const {
+const std::span<const SheetCollection> Scene::getSheetCollections() const {
     return sheetCollections;
 }
