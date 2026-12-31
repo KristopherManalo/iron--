@@ -1,6 +1,10 @@
 #include "WorldScene.h"
 
 #include <iostream>
+#include <string>
+#include <scene/Scene.h>
+#include <types/UserInput.h>
+#include <GLFW/glfw3.h>
 
 WorldScene::WorldScene(
     std::string name
@@ -9,14 +13,14 @@ WorldScene::WorldScene(
 
 void WorldScene::update(
     float deltaTime, 
-    UserInput userIn
+    UserInput& userIn
 ) {
     Scene::update(deltaTime, userIn);
-    //if (!userIn.keys[GLFW_KEY_BACKSPACE]) {
+    //if (userIn.keys[GLFW_KEY_SPACE]) {
+    //    std::cout << "holding down space" << std::endl;
     //}
     //else {
-    //    std::cout << "holding down space" << std::endl;
-    //    Scene::toDraw[0] = { 1,{} };
+    //    //Scene::toDraw[0] = { 1,{} };
     //}
     Scene::toDraw[0] = { 1,{ 0, 1 } };
     Scene::toDraw[1] = { 2,{ 0 } };

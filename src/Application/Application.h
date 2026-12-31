@@ -8,6 +8,7 @@
 #include <vector>
 #include <scene/Scene.h>
 #include <array>
+#include <memory>
 
 /// @brief Application entry point
 class Application {
@@ -34,6 +35,10 @@ public:
 private:
 	const char* PROGRAM_NAME = "iron--";
 	Renderer renderer;
+	std::array<bool, GLFW_KEY_LAST + 1> keys{ false };
+	UserInput userIn{
+		keys
+	};
 	SceneManager currScene;
 
 	//std::vector<Scene> scenes;
@@ -62,10 +67,7 @@ private:
     float fps99p9 = 0;
 	double frameTimeSum = 0.0;
 
-	bool keys[GLFW_KEY_LAST + 1] = { false };
-	UserInput userIn{
-		keys
-	};
+	//bool keys[GLFW_KEY_LAST + 1] = { false };
 
 	void mainLoop();
 

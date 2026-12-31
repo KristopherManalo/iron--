@@ -4,6 +4,5 @@
 #include <span>
 
 struct UserInput {
-    //bool keys[GLFW_KEY_LAST + 1];
     std::span<const bool, GLFW_KEY_LAST + 1> keys;
 };

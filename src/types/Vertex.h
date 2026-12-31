@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstddef>
+#include <glm/fwd.hpp>
 
 /// @brief Vertex class
 /// 

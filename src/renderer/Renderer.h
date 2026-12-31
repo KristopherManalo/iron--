@@ -91,6 +91,14 @@ public:
 
     bool framebufferResized = false;
 
+    RenderPassManager renderPassManager;
+#ifdef INCLUDE_LEGACY_TRIANGLE
+    TriangleRenderer triangleRenderer;
+#endif
+    SpriteRenderer spriteRenderer;
+    DebugOverlay debugOverlay;
+
+
     /// @briefInitializes any necesarry
     /// sub-renderers
     Renderer();
@@ -270,13 +278,6 @@ private:
     size_t currentFrame = 0;
 
     std::vector<VkFence> imagesInFlight;
-
-    RenderPassManager renderPassManager;
-#ifdef INCLUDE_LEGACY_TRIANGLE
-    TriangleRenderer triangleRenderer;
-#endif
-    SpriteRenderer spriteRenderer;
-    DebugOverlay debugOverlay;
 
     std::vector<VkFramebuffer> swapChainFramebuffers;
 
