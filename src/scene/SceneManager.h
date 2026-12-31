@@ -3,7 +3,7 @@
 #include <memory>
 #include "Scene.h"
 #include <string>
-#include <types/UserInput.h>
+#include <types/ApplicationContext.h>
 #include <renderer/Renderer.h>
 #include <span>
 #include <cstdint>
@@ -18,7 +18,7 @@ struct SceneContext {
 class SceneManager {
 public:
 	SceneManager(
-		UserInput& userIn,
+		ApplicationContext& appCtxt,
 		Renderer& renderer
 	);
 
@@ -52,7 +52,7 @@ public:
 
 private:
 	Scene* currentScene = nullptr;
-	UserInput userIn;
+	ApplicationContext& appCtxt;
 	Renderer& renderer;
 };
 

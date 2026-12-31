@@ -88,6 +88,10 @@ struct SpriteInstances {
 	// K: SpriteID
 	// V: spritesInstances array true location
 	std::unordered_map<uint32_t, uint32_t> locations;
+	// Reverse of locations: array position -> SpriteID. Lets
+	// removal find the sprite occupying the last slot in O(1)
+	// instead of scanning every location entry.
+	std::unordered_map<uint32_t, uint32_t> locationToId;
 	RenderSpace space = RenderSpace::World;
 };
 

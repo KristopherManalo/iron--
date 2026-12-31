@@ -87,6 +87,7 @@ uint32_t SpriteSheet::addInstanceCollection(
 		SpriteInstances{
 			.instances = {},
 			.locations = {},
+			.locationToId = {},
 			.space = space
 		}
 	);
@@ -122,6 +123,7 @@ uint32_t SpriteSheet::addSprite(
 		);
 	instancesCollection[instanceIndex].instances.push_back(instance);
 	instancesCollection[instanceIndex].locations.emplace(id, location);
+	instancesCollection[instanceIndex].locationToId.emplace(location, id);
 
 	return id;
 }
@@ -138,33 +140,32 @@ bool SpriteSheet::removeSprite(
 		return false;
 	}
 
+	auto& collection = instancesCollection[instanceIndex];
 	uint32_t lastIndex = static_cast<uint32_t>(
-		instancesCollection[instanceIndex].instances.size() - 1
+		collection.instances.size() - 1
     );
 
 	if (*location != lastIndex) {
-		auto movedSprite = std::find_if(
-			instancesCollection[instanceIndex].locations.begin(),
-			instancesCollection[instanceIndex].locations.end(),
-			[lastIndex](const auto& entry) {
-				return entry.second == lastIndex;
-			}
-		);
+		// O(1) lookup via the reverse map, instead of scanning
+		// every location entry for the one occupying lastIndex.
+		auto movedIt = collection.locationToId.find(lastIndex);
+		assert(movedIt != collection.locationToId.end());
+		uint32_t movedId = movedIt->second;
 
-		assert(
-			movedSprite 
-				!= instancesCollection[instanceIndex].locations.end()
-		);
 		// The last sprite takes the deleted sprite's position.
-		instancesCollection[instanceIndex].instances[*location]
-			= std::move(instancesCollection[instanceIndex].instances[lastIndex]);
+		collection.instances[*location]
+			= std::move(collection.instances[lastIndex]);
 
-		// Update the moved sprite's location.
-		movedSprite->second = *location;
+		// Update the moved sprite's location in both maps.
+		collection.locations[movedId] = *location;
+		collection.locationToId[*location] = movedId;
+		collection.locationToId.erase(lastIndex);
+	} else {
+		collection.locationToId.erase(*location);
 	}
 
-	instancesCollection[instanceIndex].instances.pop_back();
-	instancesCollection[instanceIndex].locations.erase(id);
+	collection.instances.pop_back();
+	collection.locations.erase(id);
 
 	return true;
 }

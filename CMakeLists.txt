@@ -33,7 +33,7 @@ add_library(imm_core STATIC
 
     src/misc/stb_image.cpp
 
-    src/types/UserInput.h
+    src/types/ApplicationContext.h
 )
 
 target_include_directories(imm_core PUBLIC

@@ -3,7 +3,7 @@
 #include <iostream>
 #include <string>
 #include <scene/Scene.h>
-#include <types/UserInput.h>
+#include <types/ApplicationContext.h>
 #include <GLFW/glfw3.h>
 
 WorldScene::WorldScene(
@@ -13,9 +13,9 @@ WorldScene::WorldScene(
 
 void WorldScene::update(
     float deltaTime, 
-    UserInput& userIn
+    ApplicationContext& appCtxt 
 ) {
-    Scene::update(deltaTime, userIn);
+    Scene::update(deltaTime, appCtxt);
     //if (userIn.keys[GLFW_KEY_SPACE]) {
     //    std::cout << "holding down space" << std::endl;
     //}

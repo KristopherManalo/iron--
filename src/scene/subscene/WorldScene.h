@@ -1,7 +1,7 @@
 #pragma once
 #include <scene/Scene.h>
 #include <string>
-#include <types/UserInput.h>
+#include <types/ApplicationContext.h>
 #include <scene/Camera.h>
 
 class WorldScene : public Scene {
@@ -14,7 +14,7 @@ public:
 
     void update(
         float deltaTime, 
-        UserInput& userIn
+        ApplicationContext& appCtxt 
     ) override;
 
 

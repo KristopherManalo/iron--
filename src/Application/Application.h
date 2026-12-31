@@ -3,7 +3,7 @@
 #include <chrono>
 
 #include "renderer/Renderer.h"
-#include "types/UserInput.h"
+#include "types/ApplicationContext.h"
 #include "scene/SceneManager.h"
 #include <vector>
 #include <scene/Scene.h>
@@ -36,7 +36,7 @@ private:
 	const char* PROGRAM_NAME = "iron--";
 	Renderer renderer;
 	std::array<bool, GLFW_KEY_LAST + 1> keys{ false };
-	UserInput userIn{
+	ApplicationContext appCtxt{
 		keys
 	};
 	SceneManager currScene;

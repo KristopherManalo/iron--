@@ -182,7 +182,9 @@ private:
 	VkPipeline screenSpacePipeline = VK_NULL_HANDLE;
 
 	VkDescriptorSetLayout descriptorSetLayout = VK_NULL_HANDLE;
-	VkDescriptorPool descriptorPool = VK_NULL_HANDLE;
+	// One descriptor pool per sheet: adding a sheet only allocates
+	// from a fresh pool, leaving existing sheets' sets untouched.
+	std::vector<VkDescriptorPool> descriptorPools;
 	std::vector<
 		std::array<
 		VkDescriptorSet,
@@ -230,13 +232,14 @@ private:
 	void createGraphicsPipeline();
 
 	void createDescriptorSetLayout();
-	void createDescriptorPool();
-	void createDescriptorSets(
-	);
+	// One pool per sheet, so a new sheet gets its own pool instead of
+	// forcing every existing sheet's descriptor sets to be reallocated.
+	void createDescriptorPoolForSheet();
+	void createDescriptorSetsForSheet(uint32_t sheetIndex);
 
 	void createScreenSpacePipeline();
 
-	void createScreenSpaceDescriptorSets();
+	void createScreenSpaceDescriptorSetsForSheet(uint32_t sheetIndex);
 
 	void copyBuffer(
 		VkBuffer srcBuffer,

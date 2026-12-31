@@ -52,48 +52,34 @@ ConstantBuffer<CameraUBO> camera;
 [[vk::binding(2, 0)]]
 StructuredBuffer<SpriteUV> atlasSprites;
 
-float2 rotate2D(float2 position, float angle) {
-    float s = sin(angle);
-    float c = cos(angle);
-
-    return float2(
-        c * position.x - s * position.y,
-        s * position.x + c * position.y
-    );
-}
-
 [shader("vertex")]
 vOut vertexMain(vIn input) {
     vOut output;
 
-    float2 scaledPosition = input.position.xy
-        * input.instanceScale;
-
-    float2 rotatedPosition = rotate2D(
-        scaledPosition,
-        input.instanceRotation
+    // One sin/cos pair per invocation, fused with scale and
+    // translation instead of separate rotate then add steps.
+    float c = cos(input.instanceRotation);
+    float s = sin(input.instanceRotation);
+    float2 scaled = input.position.xy * input.instanceScale;
+    float2 worldXY = float2(
+        c * scaled.x - s * scaled.y + input.instancePosition.x,
+        s * scaled.x + c * scaled.y + input.instancePosition.y
     );
 
-    float3 worldPosition = float3(
-        rotatedPosition + input.instancePosition.xy,
-        input.instancePosition.z
-    );
-
-    float4 position = float4(worldPosition, 1.0);
-
+    // Combine view and projection once per invocation instead
+    // of two 4x4 * 4x4 / 4x4 * vec4 multiplies.
+    float4x4 mvp = mul(camera.projection, camera.view);
     output.position = mul(
-        camera.projection,
-        mul(camera.view, position)
+        mvp,
+        float4(worldXY, input.instancePosition.z, 1.0)
     );
 
     output.tint = input.instanceTint;
 
     SpriteUV sprite = atlasSprites[input.spriteIndex];
-    output.texCoord = lerp(
-        sprite.minUV,
-        sprite.maxUV,
-        input.texCoord
-    );
+    // lerp(min, max, t) == min + (max - min) * t
+    output.texCoord = sprite.minUV +
+        (sprite.maxUV - sprite.minUV) * input.texCoord;
 
     return output;
 };

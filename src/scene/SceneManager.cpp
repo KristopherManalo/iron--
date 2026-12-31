@@ -4,16 +4,16 @@
 #include <memory>
 #include <utility>
 #include <string>
-#include <types/UserInput.h>
+#include <types/ApplicationContext.h>
 #include <renderer/Renderer.h>
 #include <cstdint>
 #include <GLFW/glfw3.h>
 #include <types/SceneSheet.h>
 
 SceneManager::SceneManager(
-    UserInput& userIn,
+    ApplicationContext& appCtxt,
     Renderer& renderer
-) : userIn(userIn),
+) : appCtxt(appCtxt),
     renderer(renderer){
 }
 
@@ -26,11 +26,11 @@ void SceneManager::setScene(
 void SceneManager::update(
     float deltaTime
 ) {
-    currentScene->update(deltaTime, userIn);
+    currentScene->update(deltaTime, appCtxt);
     auto toDraw = currentScene->getToDraw();
     auto batch = renderer.spriteRenderer.getBatch(toDraw[0].sheetIndex, toDraw[0].collections[0]);
 
-    if (userIn.keys[GLFW_KEY_SPACE]) {
+    if (appCtxt.keys[GLFW_KEY_SPACE]) {
         //((batch[0].instances[0].spriteIndex++) % 4);
         batch[0].instances[0].spriteIndex = 1;
     }

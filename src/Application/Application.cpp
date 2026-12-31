@@ -28,7 +28,7 @@
 #include <glm/fwd.hpp>
 
 Application::Application() 
-    : currScene(userIn, renderer) {
+    : currScene(appCtxt, renderer) {
 }
 
 void Application::init() {

@@ -6,7 +6,7 @@
 #include <span>
 #include <unordered_set>
 #include <vector>
-#include "types/UserInput.h"
+#include "types/ApplicationContext.h"
 #include <types/SceneSheet.h>
 #include <types/SpriteInstance.h>
 #include <unordered_map>
@@ -34,7 +34,7 @@ public:
     virtual void initialize();
     virtual void update(
         float deltaTime, 
-        UserInput& userIn
+        ApplicationContext& appCtxt 
     ) = 0;
     
     void bindSheet(

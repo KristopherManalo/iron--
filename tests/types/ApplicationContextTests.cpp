@@ -1,23 +1,23 @@
 #include <gtest/gtest.h>
 
-#include <types/UserInput.h>
+#include <types/ApplicationContext.h>
 #include <GLFW/glfw3.h>
 #include <array>
 
 namespace TypeTests {
-    class UserInputTest : public ::testing::Test {
+    class ApplicationContextTests: public ::testing::Test {
     protected:
         std::array<bool, GLFW_KEY_LAST + 1> rawKeys = { false };
 
         //UserInput userInput;
-        UserInput userInput = {
+        ApplicationContext appCtxt = {
                 .keys = rawKeys,
         };
     };
 
-    TEST_F(UserInputTest, testAccess) {
+    TEST_F(ApplicationContextTests, testAccess) {
         for (size_t i = 0; i < GLFW_KEY_LAST + 1; ++i) {
-            EXPECT_EQ(userInput.keys[i], false);
+            EXPECT_EQ(appCtxt.keys[i], false);
         }
 
         rawKeys[GLFW_KEY_1] = true;
@@ -25,10 +25,10 @@ namespace TypeTests {
 
         for (size_t i = 0; i < GLFW_KEY_LAST + 1; ++i) {
             if (i == GLFW_KEY_0 || i == GLFW_KEY_1) {
-                EXPECT_EQ(userInput.keys[i], true);
+                EXPECT_EQ(appCtxt.keys[i], true);
             }
             else {
-                EXPECT_EQ(userInput.keys[i], false);
+                EXPECT_EQ(appCtxt.keys[i], false);
             }
         }
 
@@ -36,7 +36,7 @@ namespace TypeTests {
         rawKeys[GLFW_KEY_0] = false;
 
         for (size_t i = 0; i < GLFW_KEY_LAST + 1; ++i) {
-            EXPECT_EQ(userInput.keys[i], false);
+            EXPECT_EQ(appCtxt.keys[i], false);
         }
     }
 }

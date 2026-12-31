@@ -53,14 +53,25 @@ void SpriteRenderer::initializePipeline(
 	createInstanceBuffers();
 
 	createDescriptorSetLayout();
-	createDescriptorPool();
-	createDescriptorSets();
-	createScreenSpaceDescriptorSets();
 
 	createPipelineLayout();
 	createGraphicsPipeline();
 
 	createScreenSpacePipeline();
+
+	// Descriptor sets are allocated per sheet from a dedicated
+	// pool, so loading a sheet later does not disturb these.
+	for (size_t sheetIndex = 0;
+		sheetIndex < spriteSheets.size();
+		++sheetIndex) {
+		createDescriptorPoolForSheet();
+		createDescriptorSetsForSheet(
+			static_cast<uint32_t>(sheetIndex)
+		);
+		createScreenSpaceDescriptorSetsForSheet(
+			static_cast<uint32_t>(sheetIndex)
+		);
+	}
 }
 
 void SpriteRenderer::reinitialize(
@@ -92,11 +103,13 @@ void SpriteRenderer::cleanupPipeline() {
 		pipelineLayout = VK_NULL_HANDLE;
 	}
 
-	// Descriptor resources
-	if (descriptorPool != VK_NULL_HANDLE) {
-		vkDestroyDescriptorPool(device, descriptorPool, nullptr);
-		descriptorPool = VK_NULL_HANDLE;
+	// Descriptor resources: one pool per sheet.
+	for (auto pool : descriptorPools) {
+		if (pool != VK_NULL_HANDLE) {
+			vkDestroyDescriptorPool(device, pool, nullptr);
+		}
 	}
+	descriptorPools.clear();
 
 	descriptorSets.clear();
 	screenSpaceDescriptorSets.clear();
@@ -144,6 +157,10 @@ void SpriteRenderer::draw(
 	uint32_t currentFrame
 ) {
 	drawInit();
+	// Descriptor set and index buffer only change between sheets;
+	// consecutive collections of the same sheet reuse them.
+	bool descriptorBound = false;
+	bool indexBound = false;
 	for (size_t sheetIndex = 0;
 		sheetIndex < spriteSheets.size();
 		++sheetIndex) {
@@ -162,20 +179,22 @@ void SpriteRenderer::draw(
                 continue;
             }
 
-            // Bind the sheet's descriptor set for current frame
-            VkDescriptorSet descriptorSet =
-                descriptorSets[sheetIndex][currentFrame];
+            if (!descriptorBound) {
+                VkDescriptorSet descriptorSet =
+                    descriptorSets[sheetIndex][currentFrame];
 
-            vkCmdBindDescriptorSets(
-                commandBuffer,
-                VK_PIPELINE_BIND_POINT_GRAPHICS,
-                pipelineLayout,
-                0,
-                1,
-                &descriptorSet,
-                0,
-                nullptr
-            );
+                vkCmdBindDescriptorSets(
+                    commandBuffer,
+                    VK_PIPELINE_BIND_POINT_GRAPHICS,
+                    pipelineLayout,
+                    0,
+                    1,
+                    &descriptorSet,
+                    0,
+                    nullptr
+                );
+                descriptorBound = true;
+            }
 
             // Bind this sheet's instance buffer.
             vertexBuffers[1] =
@@ -189,12 +208,15 @@ void SpriteRenderer::draw(
                 offsets
             );
 
-            vkCmdBindIndexBuffer(
-                commandBuffer,
-                indexBuffer->get(),
-                0,
-                VK_INDEX_TYPE_UINT16
-            );
+            if (!indexBound) {
+                vkCmdBindIndexBuffer(
+                    commandBuffer,
+                    indexBuffer->get(),
+                    0,
+                    VK_INDEX_TYPE_UINT16
+                );
+                indexBound = true;
+            }
 
             vkCmdDrawIndexed(
                 commandBuffer,
@@ -205,6 +227,7 @@ void SpriteRenderer::draw(
                 0
             );
 		}
+		descriptorBound = false;
 	}
 }
 
@@ -214,6 +237,10 @@ void SpriteRenderer::draw(
 	std::span<const SceneSheet> toDraw 
 ) {
 	drawInit();
+	// Rebind the descriptor set only when the sheet changes,
+	// and the (identical) index buffer only once per call.
+	uint32_t boundSheet = UINT32_MAX;
+	bool indexBound = false;
 	for (auto it = toDraw.begin(); it != toDraw.end(); ++it) {
 		uint32_t sheetIndex = it->sheetIndex;
 		for (auto instanceIndex : it->collections) {
@@ -223,20 +250,22 @@ void SpriteRenderer::draw(
             if (batch->instances.empty()) {
                 continue;
             }
-            // Bind the sheet's descriptor set for current frame
-            VkDescriptorSet descriptorSet =
-                descriptorSets[sheetIndex][currentFrame];
+            if (boundSheet != sheetIndex) {
+                VkDescriptorSet descriptorSet =
+                    descriptorSets[sheetIndex][currentFrame];
 
-            vkCmdBindDescriptorSets(
-                commandBuffer,
-                VK_PIPELINE_BIND_POINT_GRAPHICS,
-                pipelineLayout,
-                0,
-                1,
-                &descriptorSet,
-                0,
-                nullptr
-            );
+                vkCmdBindDescriptorSets(
+                    commandBuffer,
+                    VK_PIPELINE_BIND_POINT_GRAPHICS,
+                    pipelineLayout,
+                    0,
+                    1,
+                    &descriptorSet,
+                    0,
+                    nullptr
+                );
+                boundSheet = sheetIndex;
+            }
 
             // Bind this sheet's instance buffer.
             vertexBuffers[1] =
@@ -250,12 +279,15 @@ void SpriteRenderer::draw(
                 offsets
             );
 
-            vkCmdBindIndexBuffer(
-                commandBuffer,
-                indexBuffer->get(),
-                0,
-                VK_INDEX_TYPE_UINT16
-            );
+            if (!indexBound) {
+                vkCmdBindIndexBuffer(
+                    commandBuffer,
+                    indexBuffer->get(),
+                    0,
+                    VK_INDEX_TYPE_UINT16
+                );
+                indexBound = true;
+            }
 
             vkCmdDrawIndexed(
                 commandBuffer,
@@ -274,6 +306,12 @@ void SpriteRenderer::drawScreenSpace(
 	uint32_t currentFrame,
 	std::span<const SceneSheet> toDraw
 ) {
+	// Viewport/scissor/pipeline/index state is identical for every
+	// collection, so it is set once on the first drawable batch.
+	// The space check still happens before any command is recorded,
+	// so a world collection throws before touching the buffer.
+	bool stateBound = false;
+	uint32_t boundSheet = UINT32_MAX;
 	for (auto it = toDraw.begin(); it != toDraw.end(); ++it) {
 		uint32_t sheetIndex = it->sheetIndex;
 		for (auto instanceIndex : it->collections) {
@@ -286,73 +324,79 @@ void SpriteRenderer::drawScreenSpace(
 				);
 			}
 			if (batch->instances.empty()) {
-				return;
+				continue;
 			}
 
-            VkViewport viewport{
-            .x = 0.0f,
-            .y = 0.0f,
-            .width = static_cast<float>(ctxt.getSwapChainExtent().width),
-            .height = static_cast<float>(ctxt.getSwapChainExtent().height),
-            .minDepth = 0.0f,
-            .maxDepth = 1.0f
-            };
+			if (!stateBound) {
+				VkViewport viewport{
+				.x = 0.0f,
+				.y = 0.0f,
+				.width = static_cast<float>(ctxt.getSwapChainExtent().width),
+				.height = static_cast<float>(ctxt.getSwapChainExtent().height),
+				.minDepth = 0.0f,
+				.maxDepth = 1.0f
+				};
 
-            VkRect2D scissor{
-                .offset = { 0, 0 },
-                .extent = ctxt.getSwapChainExtent()
-            };
+				VkRect2D scissor{
+					.offset = { 0, 0 },
+					.extent = ctxt.getSwapChainExtent()
+				};
 
-            vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
-            vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+				vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+				vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
 
-            vkCmdBindPipeline(
-                commandBuffer,
-                VK_PIPELINE_BIND_POINT_GRAPHICS,
-                screenSpacePipeline
-            );
+				vkCmdBindPipeline(
+					commandBuffer,
+					VK_PIPELINE_BIND_POINT_GRAPHICS,
+					screenSpacePipeline
+				);
 
-            vkCmdBindDescriptorSets(
-                commandBuffer,
-                VK_PIPELINE_BIND_POINT_GRAPHICS,
-                pipelineLayout,
-                0,
-                1,
-                &screenSpaceDescriptorSets[sheetIndex][currentFrame],
-                0,
-                nullptr
-            );
+				vkCmdBindIndexBuffer(
+					commandBuffer,
+					indexBuffer->get(),
+					0,
+					VK_INDEX_TYPE_UINT16
+				);
+				stateBound = true;
+			}
 
-            VkDeviceSize offsets[] = { 0, 0 };
+			if (boundSheet != sheetIndex) {
+				vkCmdBindDescriptorSets(
+					commandBuffer,
+					VK_PIPELINE_BIND_POINT_GRAPHICS,
+					pipelineLayout,
+					0,
+					1,
+					&screenSpaceDescriptorSets[sheetIndex][currentFrame],
+					0,
+					nullptr
+				);
+				boundSheet = sheetIndex;
+			}
 
-            VkBuffer buffers[] = {
-                vertexBuffer->get(),
-                instanceBuffers[sheetIndex][instanceIndex][currentFrame]->get()
-            };
+			VkDeviceSize offsets[] = { 0, 0 };
 
-            vkCmdBindVertexBuffers(
-                commandBuffer,
-                0,
-                2,
-                buffers,
-                offsets
-            );
+			VkBuffer buffers[] = {
+				vertexBuffer->get(),
+				instanceBuffers[sheetIndex][instanceIndex][currentFrame]->get()
+			};
 
-            vkCmdBindIndexBuffer(
-                commandBuffer,
-                indexBuffer->get(),
-                0,
-                VK_INDEX_TYPE_UINT16
-            );
+			vkCmdBindVertexBuffers(
+				commandBuffer,
+				0,
+				2,
+				buffers,
+				offsets
+			);
 
-            vkCmdDrawIndexed(
-                commandBuffer,
-                indexCount,
-                static_cast<uint32_t>(batch->instances.size()),
-                0,
-                0,
-                0
-            );
+			vkCmdDrawIndexed(
+				commandBuffer,
+				indexCount,
+				static_cast<uint32_t>(batch->instances.size()),
+				0,
+				0,
+				0
+			);
 		}
 	}
 }
@@ -373,10 +417,17 @@ uint32_t SpriteRenderer::loadSpriteSheet(
 	);
 
 	dirty.push_back(std::vector<FrameDirtyFlags>());
+	instanceBuffers.push_back(std::vector<FrameBuffers>());
+	uint32_t sheetIndex = static_cast<uint32_t>(spriteSheets.size() - 1);
 	if (inited) {
-		reinitialize();
+		// Only the new sheet needs GPU resources: pipelines,
+		// descriptor sets and instance buffers of existing sheets
+		// stay untouched instead of being rebuilt wholesale.
+		createDescriptorPoolForSheet();
+		createDescriptorSetsForSheet(sheetIndex);
+		createScreenSpaceDescriptorSetsForSheet(sheetIndex);
 	}
-	return static_cast<uint32_t>(spriteSheets.size() - 1);
+	return sheetIndex;
 }
 
 const std::optional<uint32_t> SpriteRenderer::addInstanceCollection(
@@ -749,61 +800,52 @@ void SpriteRenderer::createDescriptorSetLayout() {
 	}
 }
 
-void SpriteRenderer::createDescriptorPool() {
+void SpriteRenderer::createDescriptorPoolForSheet() {
+	// World + screen-space sets for one sheet.
 	const uint32_t totalSets =
-		static_cast<uint32_t>(spriteSheets.size()) *
 		ctxt.MAX_FRAMES_IN_FLIGHT * 2;
 
 	std::array<VkDescriptorPoolSize, 3> poolSizes{
 		// Sprite texture descriptors
 		VkDescriptorPoolSize{
 			.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-			//.descriptorCount = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
 			.descriptorCount = totalSets,
 		},
 		// Camera UBO descriptors
 		VkDescriptorPoolSize{
 			.type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-			//.descriptorCount = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
 			.descriptorCount = totalSets,
 		},
 		VkDescriptorPoolSize{
 			.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
-			//.descriptorCount = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
 			.descriptorCount = totalSets,
 		}
 	};
 
 	VkDescriptorPoolCreateInfo poolInfo{
 		.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-		//.maxSets = static_cast<uint32_t>(ctxt.MAX_FRAMES_IN_FLIGHT),
 		.maxSets = totalSets,
 		.poolSizeCount = static_cast<uint32_t>(poolSizes.size()),
 		.pPoolSizes = poolSizes.data(),
 	};
 
+	VkDescriptorPool pool = VK_NULL_HANDLE;
 	if (vkCreateDescriptorPool(
 		ctxt.getDevice(),
-		&poolInfo, 
-		nullptr, 
-		&descriptorPool
+		&poolInfo,
+		nullptr,
+		&pool
 	) != VK_SUCCESS) {
 		throw std::runtime_error("Failed to create descriptor pool");
 	}
+	descriptorPools.push_back(pool);
 }
 
-void SpriteRenderer::createDescriptorSets(
-	//const std::array<std::unique_ptr<Buffer>, 
-	//	VkContext::MAX_FRAMES_IN_FLIGHT>&
-	//	uniformBuffers
+void SpriteRenderer::createDescriptorSetsForSheet(
+	uint32_t sheetIndex
 ) {
-	const size_t sheetCount = spriteSheets.size();
-
-	descriptorSets.resize(sheetCount);
-
-	//layouts.fill(descriptorSetLayout);
 	std::vector<VkDescriptorSetLayout> layouts(
-		sheetCount * VkContext::MAX_FRAMES_IN_FLIGHT,
+		VkContext::MAX_FRAMES_IN_FLIGHT,
 		descriptorSetLayout
 	);
 
@@ -811,7 +853,7 @@ void SpriteRenderer::createDescriptorSets(
 
 	VkDescriptorSetAllocateInfo allocInfo{
 		.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
-		.descriptorPool = descriptorPool,
+		.descriptorPool = descriptorPools[sheetIndex],
 		.descriptorSetCount = static_cast<uint32_t>(layouts.size()),
 		.pSetLayouts = layouts.data()
 	};
@@ -824,22 +866,14 @@ void SpriteRenderer::createDescriptorSets(
 		throw std::runtime_error("Failed to allocate descriptor sets");
 	}
 
-	// Distributes allocated sets into [sheet][frame]
-	for (size_t sheetIndex = 0;
-		sheetIndex < sheetCount; ++sheetIndex) {
-		for (size_t frame = 0;
-			frame < VkContext::MAX_FRAMES_IN_FLIGHT;
-			++frame) {
-			descriptorSets[sheetIndex][frame] =
-				allocatedSets[
-					sheetIndex * VkContext::MAX_FRAMES_IN_FLIGHT + frame
-				];
-		}
+	descriptorSets.push_back({});
+	for (size_t frame = 0;
+		frame < VkContext::MAX_FRAMES_IN_FLIGHT;
+		++frame) {
+		descriptorSets[sheetIndex][frame] = allocatedSets[frame];
 	}
 
-	for (size_t sheetIndex = 0; 
-		sheetIndex < sheetCount; 
-		++sheetIndex) {
+	{
 		SpriteSheet& sheet = *spriteSheets[sheetIndex];
 
 		VkDescriptorImageInfo imageInfo{
@@ -1099,12 +1133,10 @@ void SpriteRenderer::createScreenSpacePipeline() {
 	vkDestroyShaderModule(ctxt.getDevice(), vertShaderModule, nullptr);
 }
 
-void SpriteRenderer::createScreenSpaceDescriptorSets() {
-	const uint32_t sheetCount =
-		static_cast<uint32_t>(spriteSheets.size());
-
-	const uint32_t totalSets =
-		sheetCount * VkContext::MAX_FRAMES_IN_FLIGHT;
+void SpriteRenderer::createScreenSpaceDescriptorSetsForSheet(
+	uint32_t sheetIndex
+) {
+	const uint32_t totalSets = VkContext::MAX_FRAMES_IN_FLIGHT;
 
 	std::vector<VkDescriptorSetLayout> layouts(
 		totalSets,
@@ -1115,7 +1147,7 @@ void SpriteRenderer::createScreenSpaceDescriptorSets() {
 
 	VkDescriptorSetAllocateInfo allocInfo{
 		.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
-		.descriptorPool = descriptorPool,
+		.descriptorPool = descriptorPools[sheetIndex],
 		.descriptorSetCount = totalSets,
 		.pSetLayouts = layouts.data()
 	};
@@ -1129,18 +1161,13 @@ void SpriteRenderer::createScreenSpaceDescriptorSets() {
 		);
 	}
 
-	screenSpaceDescriptorSets.resize(sheetCount);
-
-	for (size_t sheetIndex = 0; sheetIndex < sheetCount; ++sheetIndex) {
+	screenSpaceDescriptorSets.push_back({});
+	{
+		SpriteSheet& sheet = *spriteSheets[sheetIndex];
 		for (size_t frame = 0;
 			frame < VkContext::MAX_FRAMES_IN_FLIGHT;
 			++frame) {
-			VkDescriptorSet set = allocatedSets[
-				sheetIndex * VkContext::MAX_FRAMES_IN_FLIGHT + frame
-			];
-
-
-			SpriteSheet& sheet = *spriteSheets[sheetIndex];
+			VkDescriptorSet set = allocatedSets[frame];
 
 			VkDescriptorImageInfo imageInfo{
 				.sampler = sheet.getTexture().getSampler(),

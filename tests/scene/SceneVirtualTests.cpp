@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 #include <span>
-#include <types/UserInput.h>
+#include <types/ApplicationContext.h>
 #include <array>
 #include <algorithm>
 #include <glm/glm.hpp>
@@ -23,7 +23,7 @@ namespace SceneTests {
     Renderer renderer;
     protected:
         std::array<bool, GLFW_KEY_LAST + 1> rawKeys;
-        UserInput userIn{
+        ApplicationContext appCtxt{
             rawKeys,
         };
 
@@ -44,9 +44,9 @@ namespace SceneTests {
                 Scene::initialize();
             }
 
-            void update(float deltaTime, UserInput& userIn) override {
-                Scene::update(deltaTime, userIn);
-                if (userIn.keys[GLFW_KEY_ENTER] == true) {
+            void update(float deltaTime, ApplicationContext& appCtxt) override {
+                Scene::update(deltaTime, appCtxt);
+                if (appCtxt.keys[GLFW_KEY_ENTER] == true) {
                     currentTime += deltaTime;
                 }
             }
@@ -204,32 +204,32 @@ namespace SceneTests {
         scene->initialize();
         constexpr float DELTA_TIME = 0.5f;
 
-        scene->update(DELTA_TIME, userIn);
+        scene->update(DELTA_TIME, appCtxt);
         EXPECT_EQ(scene->getCurrentTime(), expected);
 
-        scene->update(DELTA_TIME, userIn);
-        scene->update(DELTA_TIME, userIn);
-        scene->update(DELTA_TIME, userIn);
+        scene->update(DELTA_TIME, appCtxt);
+        scene->update(DELTA_TIME, appCtxt);
+        scene->update(DELTA_TIME, appCtxt);
         EXPECT_EQ(scene->getCurrentTime(), expected);
 
         rawKeys[GLFW_KEY_ENTER] = true;
-        scene->update(DELTA_TIME, userIn);
+        scene->update(DELTA_TIME, appCtxt);
         expected += DELTA_TIME;
         EXPECT_EQ(scene->getCurrentTime(), expected);
 
-        scene->update(DELTA_TIME, userIn);
+        scene->update(DELTA_TIME, appCtxt);
         expected += DELTA_TIME;
-        scene->update(DELTA_TIME, userIn);
+        scene->update(DELTA_TIME, appCtxt);
         expected += DELTA_TIME;
-        scene->update(DELTA_TIME, userIn);
+        scene->update(DELTA_TIME, appCtxt);
         expected += DELTA_TIME;
         EXPECT_EQ(scene->getCurrentTime(), expected);
 
         rawKeys[GLFW_KEY_ENTER] = false;
 
-        scene->update(DELTA_TIME, userIn);
-        scene->update(DELTA_TIME, userIn);
-        scene->update(DELTA_TIME, userIn);
+        scene->update(DELTA_TIME, appCtxt);
+        scene->update(DELTA_TIME, appCtxt);
+        scene->update(DELTA_TIME, appCtxt);
         EXPECT_EQ(scene->getCurrentTime(), expected);
     }
 
