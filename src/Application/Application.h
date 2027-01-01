@@ -91,6 +91,8 @@ private:
 
 	void processMovement(float deltaTime);
 
+	void processCamera3dMovement(float deltaTime);
+
 	void handleFocus(
 		bool focused
 	);

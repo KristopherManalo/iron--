@@ -7,6 +7,7 @@
 #include "renderer/RenderPassManager.h"
 #include "Vulkan/VkContext.h"
 #include "resources/Buffer.h"
+#include "resources/Image.h"
 #include "types/CameraUBO.h"
 #include <array>
 #include <cstdint>
@@ -33,6 +34,7 @@ namespace RendererTests {
 		RenderPassManager renderPassManager;
 
 		std::unique_ptr<SpriteRenderer> spriteRenderer;
+		std::unique_ptr<Image> depthImage;
 
 		std::array<
 			std::unique_ptr<Buffer>,
@@ -75,6 +77,18 @@ namespace RendererTests {
 			);
 
 			renderPassManager.getMainRenderPass();
+
+			VkExtent2D extent = ctxt.getSwapChainExtent();
+			depthImage = std::make_unique<Image>(
+				ctxt,
+				extent.width,
+				extent.height,
+				VK_FORMAT_D32_SFLOAT,
+				VK_IMAGE_TILING_OPTIMAL,
+				VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+				VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+				VK_IMAGE_ASPECT_DEPTH_BIT
+			);
 
 			// Uniform buffers
 			createUniformBuffers();
@@ -121,6 +135,8 @@ namespace RendererTests {
 			for (auto& buffer : uniformBuffers2) {
 				buffer.reset();
 			}
+
+			depthImage.reset();
 
 			// Clean up remaining Vulkan resources
 			renderPassManager.cleanup();
@@ -197,12 +213,17 @@ namespace RendererTests {
 			};
 			ASSERT_EQ(vkBeginCommandBuffer(commandBuffer, &beginInfo), VK_SUCCESS);
 
+			VkImageView attachments[] = {
+				ctxt.getSwapChainImageViews()[0],
+				depthImage->getView()
+			};
+
 			VkFramebuffer framebuffer = VK_NULL_HANDLE;
 			VkFramebufferCreateInfo framebufferInfo{
 				.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
 				.renderPass = renderPassManager.getMainRenderPass(),
-				.attachmentCount = 1,
-				.pAttachments = &ctxt.getSwapChainImageViews()[0],
+				.attachmentCount = 2,
+				.pAttachments = attachments,
 				.width = ctxt.getSwapChainExtent().width,
 				.height = ctxt.getSwapChainExtent().height,
 				.layers = 1
@@ -217,8 +238,9 @@ namespace RendererTests {
 				VK_SUCCESS
 			);
 
-			VkClearValue clearValue{
-				.color = {{ 0.05f, 0.05f, 0.08f, 1.0f }}
+			VkClearValue clearValues[2] = {
+				{ .color = {{ 0.05f, 0.05f, 0.08f, 1.0f }} },
+				{ .depthStencil = { 1.0f, 0 } }
 			};
 			VkRenderPassBeginInfo renderPassInfo{
 				.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
@@ -228,8 +250,8 @@ namespace RendererTests {
 					.offset = { 0, 0 },
 					.extent = ctxt.getSwapChainExtent()
 				},
-				.clearValueCount = 1,
-				.pClearValues = &clearValue
+				.clearValueCount = 2,
+				.pClearValues = clearValues
 			};
 			vkCmdBeginRenderPass(
 				commandBuffer,

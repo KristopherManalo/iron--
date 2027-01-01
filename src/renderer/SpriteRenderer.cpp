@@ -1053,13 +1053,15 @@ void SpriteRenderer::createScreenSpacePipeline() {
 
 	VkPipelineDepthStencilStateCreateInfo depthStencil{
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
-#if NDEBUG
-		.depthTestEnable = VK_TRUE,
-		.depthWriteEnable = VK_TRUE,
-#else
+		// Screen-space sprites are UI drawn last, so they must
+		// blend in draw order regardless of depth. All glyphs
+		// use z = 0 (identical depth), so enabling depth
+		// testing/writing in release made overlapping glyphs
+		// fail LESS against each other once a real depth
+		// attachment existed. Keep depth disabled in all
+		// builds, like the world sprite pipeline.
 		.depthTestEnable = VK_FALSE,
 		.depthWriteEnable = VK_FALSE,
-#endif
 		.depthCompareOp = VK_COMPARE_OP_LESS,
 		.depthBoundsTestEnable = VK_FALSE,
 		.front = {},

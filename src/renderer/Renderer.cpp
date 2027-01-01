@@ -7,7 +7,10 @@
 #include <GLFW/glfw3.h>
 #include <glm/fwd.hpp>
 #include <resources/Buffer.h>
+#include <resources/Image.h>
 #include <types/CameraUBO.h>
+#include <types/MeshVertex.h>
+#include <types/MeshInstance.h>
 #include <types/SpriteInstance.h>
 #include <types/SpriteSheet.h>
 #include <Vulkan/VkContext.h>
@@ -28,10 +31,12 @@ using Clock = std::chrono::steady_clock;
 
 Renderer::Renderer() :
 	camera(16.0f, 9.0f),
+	camera3d(1280.0f, 720.0f),
 #ifdef INCLUDE_LEGACY_TRIANGLE
 	triangleRenderer(ctxt, renderPassManager),
 #endif
 	spriteRenderer(ctxt, renderPassManager),
+	meshRenderer(ctxt, renderPassManager),
 	debugOverlay(ctxt, spriteRenderer) {
 	mode = WindowMode::windowed;
 }
@@ -77,6 +82,10 @@ void Renderer::initialize(
 		alphabet
 	);
 
+	meshRenderer.initialize(
+		meshUniformBuffers
+	);
+
 	spriteRenderer.initialize(
 		uniformBuffers,
 		screenSpaceUniformBuffers
@@ -87,6 +96,7 @@ void Renderer::cleanup() {
 	if (ctxt.getDevice() != VK_NULL_HANDLE) {
 		vkDeviceWaitIdle(ctxt.getDevice());
 	}
+	meshRenderer.cleanup();
 	spriteRenderer.cleanup();
 #ifdef INCLUDE_LEGACY_TRIANGLE
 	triangleRenderer.cleanup();
@@ -126,13 +136,49 @@ std::optional<uint32_t> Renderer::addInstanceCollection(
 SpriteID Renderer::addSprite(
 	uint32_t sheetID,
 	uint32_t instanceIndex,
-	SpriteInstance instance 
+	SpriteInstance instance
 ) {
 	return spriteRenderer.addSprite(
 		sheetID,
 		instanceIndex,
 		instance
 	);
+}
+
+uint32_t Renderer::loadMesh(
+	const std::vector<MeshVertex>& vertices,
+	const std::vector<uint32_t>& indices,
+	uint32_t maxInstances
+) {
+	return meshRenderer.loadMesh(
+		vertices,
+		indices,
+		maxInstances
+	);
+}
+
+std::optional<uint32_t> Renderer::addMeshInstanceCollection(
+	uint32_t meshIndex
+) {
+	return meshRenderer.addInstanceCollection(
+		meshIndex
+	);
+}
+
+MeshID Renderer::addMesh(
+	uint32_t meshIndex,
+	uint32_t collectionIndex,
+	const MeshInstance& instance
+) {
+	return meshRenderer.addMesh(
+		meshIndex,
+		collectionIndex,
+		instance
+	);
+}
+
+bool Renderer::removeMesh(MeshID id) {
+	return meshRenderer.removeMesh(id);
 }
 
 void Renderer::recreateSwapChain() {
@@ -267,16 +313,29 @@ void Renderer::createFramebuffers() {
 	VkExtent2D extent = ctxt.getSwapChainExtent();
 
 	swapChainFramebuffers.resize(imageViews.size());
+	depthImages.resize(imageViews.size());
 
 	for (size_t i = 0; i < imageViews.size(); i++) {
+		depthImages[i] = std::make_unique<Image>(
+			ctxt,
+			extent.width,
+			extent.height,
+			VK_FORMAT_D32_SFLOAT,
+			VK_IMAGE_TILING_OPTIMAL,
+			VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+			VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+			VK_IMAGE_ASPECT_DEPTH_BIT
+		);
+
 		VkImageView attachments[] = {
-			imageViews[i]
+			imageViews[i],
+			depthImages[i]->getView()
 		};
 
 		VkFramebufferCreateInfo framebufferInfo{
 			.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
 			.renderPass = renderPassManager.getMainRenderPass(),
-			.attachmentCount = 1,
+			.attachmentCount = 2,
 			.pAttachments = attachments,
 			.width = extent.width,
 			.height = extent.height,
@@ -304,6 +363,11 @@ void Renderer::cleanupFramebuffers() {
 	}
 
 	swapChainFramebuffers.clear();
+
+	for (auto& depthImage : depthImages) {
+		depthImage.reset();
+	}
+	depthImages.clear();
 }
 
 void Renderer::drawFrame(
@@ -392,8 +456,10 @@ void Renderer::drawFrame(
 
 	auto start = Clock::now();
 	updateUniformBuffer(currentFrame);
-	
+	updateCamera3dUniformBuffer(currentFrame);
+
 	auto start2 = Clock::now();
+	meshRenderer.updateInstanceBuffers(currentFrame);
 	spriteRenderer.updateInstanceBuffers(currentFrame);
 	instanceBufferUpdateTime = std::chrono::duration<float, std::milli>(
 		Clock::now() - start2
@@ -572,8 +638,13 @@ void Renderer::recordCommandBuffer(
 		);
 	}
 
-	VkClearValue clearValue{
-		.color = {{0.05f, 0.05f, 0.08f, 1.0f}}
+	VkClearValue clearValues[2] = {
+		{
+			.color = {{0.05f, 0.05f, 0.08f, 1.0f}}
+		},
+		{
+			.depthStencil = {1.0f, 0}
+		}
 	};
 
 	VkRenderPassBeginInfo renderPassInfo{
@@ -584,8 +655,8 @@ void Renderer::recordCommandBuffer(
 			.offset = {0, 0},
 			.extent = ctxt.getSwapChainExtent()
 		},
-		.clearValueCount = 1,
-		.pClearValues = &clearValue
+		.clearValueCount = 2,
+		.pClearValues = clearValues
 	};
 
 	vkCmdResetQueryPool(
@@ -610,8 +681,10 @@ void Renderer::recordCommandBuffer(
 
 	setViewportScissor(commandBuffer);
 
-	// Future:
-	//meshRenderer.draw(commandBuffer);
+	meshRenderer.draw(
+		commandBuffer,
+		currentFrame
+	);
 #ifdef INCLUDE_LEGACY_TRIANGLE
 	triangleRenderer.draw(commandBuffer);
 #endif
@@ -664,6 +737,13 @@ void Renderer::createUniformBuffers() {
 			VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
 				| VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
 		);
+		meshUniformBuffers[i] = std::make_unique<Buffer>(
+			ctxt,
+			sizeof(CameraUBO),
+			VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+			VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+				| VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
+		);
 		CameraUBO ubo{
 			.view = glm::mat4(1.0f),
 			.projection = glm::ortho(
@@ -689,6 +769,21 @@ void Renderer::updateUniformBuffer(
 
 
 	uniformBuffers[currentFrame]->write(
+		&ubo,
+		sizeof(ubo),
+		0
+	);
+}
+
+void Renderer::updateCamera3dUniformBuffer(
+	uint32_t currentFrame
+) {
+	CameraUBO ubo{};
+
+	ubo.view = camera3d.getViewMatrix();
+	ubo.projection = camera3d.getProjectionMatrix();
+
+	meshUniformBuffers[currentFrame]->write(
 		&ubo,
 		sizeof(ubo),
 		0
@@ -721,6 +816,10 @@ void Renderer::cleanupUniformBuffers() {
 	}
 
 	for (auto& buffer : screenSpaceUniformBuffers) {
+		buffer.reset();
+	}
+
+	for (auto& buffer : meshUniformBuffers) {
 		buffer.reset();
 	}
 }

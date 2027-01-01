@@ -5,7 +5,9 @@
 #define APP_VERSION VK_MAKE_API_VERSION(0, 0, 1, 0)
 #define FULLSCREEN_DISABLED
 
-#define INCLUDE_LEGACY_TRIANGLE
+//#define INCLUDE_LEGACY_TRIANGLE
+
+//#define DISABLE_SPRITE_RENDERER
 
 // Forces present mode to be UNCAPPED if supported
 // else forces MAILBOX

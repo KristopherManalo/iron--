@@ -1,5 +1,6 @@
 add_executable(RendererTests
     renderer/SpriteRendererTests.cpp
+    renderer/MeshRendererTests.cpp
 )
 
 target_link_libraries(RendererTests PRIVATE
@@ -21,6 +22,8 @@ target_link_libraries(TypesTests PRIVATE
 
 add_executable(SceneTests
 	scene/SceneVirtualTests.cpp
+	scene/CameraTests.cpp
+	scene/Camera3dTests.cpp
 )
 
 target_link_libraries(SceneTests PRIVATE

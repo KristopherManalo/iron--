@@ -70,6 +70,8 @@ add_library(imm_graphics STATIC
     src/renderer/TriangleRenderer.cpp
     src/renderer/SpriteRenderer.h
     src/renderer/SpriteRenderer.cpp
+    src/renderer/MeshRenderer.h
+    src/renderer/MeshRenderer.cpp
 
     src/renderer/DebugOverlay.h
     src/renderer/DebugOverlay.cpp
@@ -79,6 +81,8 @@ add_library(imm_graphics STATIC
     src/types/SpriteUV.h
     src/types/SpriteUV.cpp
     src/types/SpriteInstance.h
+    src/types/MeshVertex.h
+    src/types/MeshInstance.h
     src/types/Vertex.h
     src/types/CameraUBO.h
     src/types/BitmapFont.h
@@ -160,6 +164,8 @@ compile_slang_shader(triVertex.slang vertexMain triVert vertex)
 compile_slang_shader(triFragment.slang fragmentMain triFrag fragment)
 compile_slang_shader(sprite.slang vertexMain sprite.vert vertex)
 compile_slang_shader(sprite.slang fragmentMain sprite.frag fragment)
+compile_slang_shader(mesh.slang vertexMain mesh.vert vertex)
+compile_slang_shader(mesh.slang fragmentMain mesh.frag fragment)
 
 add_custom_target(Shaders DEPENDS ${SHADER_OUTPUTS})
 add_dependencies(${PROJECT_NAME} Shaders)

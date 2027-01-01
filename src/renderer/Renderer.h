@@ -21,9 +21,11 @@
 #pragma region sub-renderer includes
 #include "renderer/TriangleRenderer.h"
 #include "renderer/SpriteRenderer.h"
+#include "renderer/MeshRenderer.h"
 #include "renderer/DebugOverlay.h"
 #pragma endregion
 #include "resources/Buffer.h"
+#include "resources/Image.h"
 #include "vulkan/vulkan_core.h"
 #include <array>
 #include <ostream>
@@ -34,6 +36,8 @@
 #include <types/SpriteInstance.h>
 #include <span>
 #include <types/SceneSheet.h>
+#include <types/MeshVertex.h>
+#include <types/MeshInstance.h>
 #include <optional>
 
 enum WindowMode {
@@ -80,6 +84,7 @@ public:
 
     VkContext ctxt;
     Camera camera;
+    Camera3d camera3d;
     bool showDebug = false;
     bool VSyncOn = true;
 
@@ -95,7 +100,10 @@ public:
 #ifdef INCLUDE_LEGACY_TRIANGLE
     TriangleRenderer triangleRenderer;
 #endif
+#ifndef DISABLE_SPRITE_RENDERER
     SpriteRenderer spriteRenderer;
+#endif
+    MeshRenderer meshRenderer;
     DebugOverlay debugOverlay;
 
 
@@ -145,6 +153,41 @@ public:
         uint32_t instanceIndex,
         SpriteInstance instance
     );
+
+    /// @brief Loads a raw 3D mesh into the mesh renderer.
+    /// @param vertices Mesh vertices.
+    /// @param indices Triangle indices.
+    /// @param maxInstances (Optional) Maximum instances per collection.
+    /// @return Index of mesh.
+    uint32_t loadMesh(
+        const std::vector<MeshVertex>& vertices,
+        const std::vector<uint32_t>& indices,
+        uint32_t maxInstances = 256
+    );
+
+    /// @brief Creates a collection to add mesh instances.
+    /// @param meshIndex Mesh to bind collection to.
+    /// @return Index of container if valid, else std::nullopt.
+    std::optional<uint32_t> addMeshInstanceCollection(
+        uint32_t meshIndex
+    );
+
+    /// @brief Adds an instance to the mesh renderer's
+    /// array of mesh instances.
+    /// @param meshIndex Index of mesh.
+    /// @param collectionIndex Index of collection.
+    /// @param instance Data of instance.
+    /// @return MeshID identifying the instance.
+    MeshID addMesh(
+        uint32_t meshIndex,
+        uint32_t collectionIndex,
+        const MeshInstance& instance
+    );
+
+    /// @brief Removes a mesh instance by MeshID.
+    /// @param id MeshID of instance to remove.
+    /// @return True if success, else false.
+    bool removeMesh(MeshID id);
     
     /// @brief Tells renderer to draw a frame.
     /// @param toDraw SpriteSheets to draw
@@ -215,6 +258,10 @@ public:
     /// @param extent 
     void resize(VkExtent2D extent) {
         updateScreenSpaceUniformBuffers();
+        camera3d.setSize(
+            static_cast<float>(extent.width),
+            static_cast<float>(extent.height)
+        );
         debugOverlay.resize(extent);
     }
 
@@ -281,15 +328,20 @@ private:
 
     std::vector<VkFramebuffer> swapChainFramebuffers;
 
+    std::vector<std::unique_ptr<Image>> depthImages;
 
     std::array<
-        std::unique_ptr<Buffer>, 
+        std::unique_ptr<Buffer>,
         MAX_FRAMES_IN_FLIGHT
     > uniformBuffers;
     std::array<
         std::unique_ptr<Buffer>,
         VkContext::MAX_FRAMES_IN_FLIGHT
     > screenSpaceUniformBuffers;
+    std::array<
+        std::unique_ptr<Buffer>,
+        VkContext::MAX_FRAMES_IN_FLIGHT
+    > meshUniformBuffers;
 
     double gpuFrameTime;
 
@@ -316,6 +368,7 @@ private:
 
     void createUniformBuffers();
     void updateUniformBuffer(uint32_t currentFrame);
+    void updateCamera3dUniformBuffer(uint32_t currentFrame);
     void updateScreenSpaceUniformBuffers();
     void cleanupUniformBuffers();
 

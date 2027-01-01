@@ -23,9 +23,13 @@
 #include <types/SceneSheet.h>
 #include <vector>
 #include <types/SpriteInstance.h>
+#include <types/MeshVertex.h>
+#include <types/MeshInstance.h>
 #include <optional>
 #include <scene/subscene/WorldScene.h>
 #include <glm/fwd.hpp>
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 
 Application::Application() 
     : currScene(appCtxt, renderer) {
@@ -288,6 +292,77 @@ void Application::mainLoop() {
         }
     );
 
+    // 3D demo: one unit cube (24 vertices, 36 indices), instanced
+    // several times with model matrices + tints. Drawn by
+    // MeshRenderer under Camera3d; the 2D sprites above still
+    // render on top.
+    const std::vector<MeshVertex> cubeVertices = {
+        // Front (z = +0.5), normal (0, 0, 1)
+        { { -0.5f, -0.5f,  0.5f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, 0.0f } },
+        { {  0.5f, -0.5f,  0.5f }, { 0.0f, 0.0f, 1.0f }, { 1.0f, 0.0f } },
+        { {  0.5f,  0.5f,  0.5f }, { 0.0f, 0.0f, 1.0f }, { 1.0f, 1.0f } },
+        { { -0.5f,  0.5f,  0.5f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, 1.0f } },
+        // Back (z = -0.5), normal (0, 0, -1)
+        { {  0.5f, -0.5f, -0.5f }, { 0.0f, 0.0f, -1.0f }, { 0.0f, 0.0f } },
+        { { -0.5f, -0.5f, -0.5f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 0.0f } },
+        { { -0.5f,  0.5f, -0.5f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 1.0f } },
+        { {  0.5f,  0.5f, -0.5f }, { 0.0f, 0.0f, -1.0f }, { 0.0f, 1.0f } },
+        // Right (x = +0.5), normal (1, 0, 0)
+        { {  0.5f, -0.5f, -0.5f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f } },
+        { {  0.5f, -0.5f,  0.5f }, { 1.0f, 0.0f, 0.0f }, { 1.0f, 0.0f } },
+        { {  0.5f,  0.5f,  0.5f }, { 1.0f, 0.0f, 0.0f }, { 1.0f, 1.0f } },
+        { {  0.5f,  0.5f, -0.5f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f } },
+        // Left (x = -0.5), normal (-1, 0, 0)
+        { { -0.5f, -0.5f,  0.5f }, { -1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f } },
+        { { -0.5f, -0.5f, -0.5f }, { -1.0f, 0.0f, 0.0f }, { 1.0f, 0.0f } },
+        { { -0.5f,  0.5f, -0.5f }, { -1.0f, 0.0f, 0.0f }, { 1.0f, 1.0f } },
+        { { -0.5f,  0.5f,  0.5f }, { -1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f } },
+        // Top (y = +0.5), normal (0, 1, 0)
+        { { -0.5f,  0.5f,  0.5f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f } },
+        { {  0.5f,  0.5f,  0.5f }, { 0.0f, 1.0f, 0.0f }, { 1.0f, 0.0f } },
+        { {  0.5f,  0.5f, -0.5f }, { 0.0f, 1.0f, 0.0f }, { 1.0f, 1.0f } },
+        { { -0.5f,  0.5f, -0.5f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 1.0f } },
+        // Bottom (y = -0.5), normal (0, -1, 0)
+        { { -0.5f, -0.5f, -0.5f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 0.0f } },
+        { {  0.5f, -0.5f, -0.5f }, { 0.0f, -1.0f, 0.0f }, { 1.0f, 0.0f } },
+        { {  0.5f, -0.5f,  0.5f }, { 0.0f, -1.0f, 0.0f }, { 1.0f, 1.0f } },
+        { { -0.5f, -0.5f,  0.5f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f } },
+    };
+    const std::vector<uint32_t> cubeIndices = {
+        0, 1, 2, 0, 2, 3,
+        4, 5, 6, 4, 6, 7,
+        // Right/left are wound in reverse (8,10,9 / 12,14,13)
+        // so their cross product points outward (+x / -x).
+        8, 10, 9, 8, 11, 10,
+        12, 14, 13, 12, 15, 14,
+        16, 17, 18, 16, 18, 19,
+        20, 21, 22, 20, 22, 23,
+    };
+    uint32_t cubeIndex = renderer.loadMesh(cubeVertices, cubeIndices);
+    std::optional<uint32_t> cubeCollection =
+        renderer.addMeshInstanceCollection(cubeIndex);
+
+    if (cubeCollection) {
+        const std::vector<MeshInstance> cubeInstances = {
+            { glm::mat4(1.0f), { 1.0f, 1.0f, 1.0f, 1.0f } },
+            { glm::translate(glm::mat4(1.0f), { 1.5f, 0.0f, 0.0f }),
+              { 1.0f, 0.5f, 0.5f, 1.0f } },
+            { glm::translate(glm::mat4(1.0f), { -1.5f, 0.5f, -1.0f }),
+              { 0.5f, 1.0f, 0.5f, 1.0f } },
+            { glm::translate(glm::mat4(1.0f), { 0.0f, 1.5f, -2.0f })
+                  * glm::scale(glm::mat4(1.0f), { 0.5f, 0.5f, 0.5f }),
+              { 0.5f, 0.5f, 1.0f, 1.0f } },
+            { glm::translate(glm::mat4(1.0f), { 0.0f, -1.0f, -1.0f })
+                  * glm::rotate(glm::mat4(1.0f),
+                      glm::radians(45.0f),
+                      glm::vec3(0.0f, 1.0f, 0.0f)),
+              { 1.0f, 1.0f, 0.5f, 1.0f } },
+        };
+        for (const auto& instance : cubeInstances) {
+            renderer.addMesh(cubeIndex, *cubeCollection, instance);
+        }
+    }
+
     while (!renderer.shouldClose()) {
         //auto currentTime = Clock::now();
         auto currentFrame = Clock::now();
@@ -299,6 +374,7 @@ void Application::mainLoop() {
 
         renderer.pollEvents();
         processMovement(deltaTime);
+        processCamera3dMovement(deltaTime);
         currScene.update(deltaTime);
 
 #ifndef NDEBUG
@@ -532,6 +608,49 @@ void Application::processMovement(float deltaTime) {
     }
 }
 
+void Application::processCamera3dMovement(float deltaTime) {
+    const float moveSpeed = 0.005f * deltaTime;
+    const float rotationSpeed = 0.001f * deltaTime;
+
+    if (keys[GLFW_KEY_LEFT]) {
+        renderer.camera3d.yaw += rotationSpeed;
+    }
+    if (keys[GLFW_KEY_RIGHT]) {
+        renderer.camera3d.yaw -= rotationSpeed;
+    }
+    if (keys[GLFW_KEY_UP]) {
+        renderer.camera3d.pitch += rotationSpeed;
+    }
+    if (keys[GLFW_KEY_DOWN]) {
+        renderer.camera3d.pitch -= rotationSpeed;
+    }
+
+    if (keys[GLFW_KEY_I]) {
+        renderer.camera3d.position +=
+            renderer.camera3d.getForward() * moveSpeed;
+    }
+    if (keys[GLFW_KEY_K]) {
+        renderer.camera3d.position -=
+            renderer.camera3d.getForward() * moveSpeed;
+    }
+    if (keys[GLFW_KEY_J]) {
+        renderer.camera3d.position -=
+            renderer.camera3d.getRight() * moveSpeed;
+    }
+    if (keys[GLFW_KEY_L]) {
+        renderer.camera3d.position +=
+            renderer.camera3d.getRight() * moveSpeed;
+    }
+    if (keys[GLFW_KEY_U]) {
+        renderer.camera3d.position +=
+            renderer.camera3d.getUp() * moveSpeed;
+    }
+    if (keys[GLFW_KEY_O]) {
+        renderer.camera3d.position -=
+            renderer.camera3d.getUp() * moveSpeed;
+    }
+}
+
 void Application::handleFocus(bool focused) {
     if (!focused) {
         std::fill(std::begin(keys), std::end(keys), false);
@@ -552,6 +671,11 @@ void Application::printHelp() {
 
     std::cout << "Press f5 to show stats" << std::endl;
     std::cout << "Press h to print help" << std::endl;
+
+    std::cout << "WASD moves the 2D camera" << std::endl;
+    std::cout << "Arrow keys rotate the 3D camera (yaw/pitch)" << std::endl;
+    std::cout << "I/K move the 3D camera forward/back, J/L strafe, U/O up/down"
+        << std::endl;
 
     std::cout << std::endl;
 }
