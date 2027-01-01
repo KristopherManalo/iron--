@@ -9,6 +9,7 @@
 #include <resources/Buffer.h>
 #include <resources/Image.h>
 #include <types/CameraUBO.h>
+#include <types/Camera3dUBO.h>
 #include <types/MeshVertex.h>
 #include <types/MeshInstance.h>
 #include <types/SpriteInstance.h>
@@ -36,8 +37,8 @@ Renderer::Renderer() :
 	triangleRenderer(ctxt, renderPassManager),
 #endif
 	spriteRenderer(ctxt, renderPassManager),
-	meshRenderer(ctxt, renderPassManager),
-	debugOverlay(ctxt, spriteRenderer) {
+	debugOverlay(ctxt, spriteRenderer), 
+	meshRenderer(ctxt, renderPassManager) {
 	mode = WindowMode::windowed;
 }
 
@@ -88,7 +89,8 @@ void Renderer::initialize(
 
 	spriteRenderer.initialize(
 		uniformBuffers,
-		screenSpaceUniformBuffers
+		screenSpaceUniformBuffers,
+		world3dUniformBuffers
 	);
 }
 
@@ -457,6 +459,7 @@ void Renderer::drawFrame(
 	auto start = Clock::now();
 	updateUniformBuffer(currentFrame);
 	updateCamera3dUniformBuffer(currentFrame);
+	updateWorld3dUniformBuffer(currentFrame);
 
 	auto start2 = Clock::now();
 	meshRenderer.updateInstanceBuffers(currentFrame);
@@ -689,9 +692,35 @@ void Renderer::recordCommandBuffer(
 	triangleRenderer.draw(commandBuffer);
 #endif
 	spriteRenderer.draw(
-		commandBuffer, 
+		commandBuffer,
 		currentFrame,
 		toDraw
+	);
+	// toDraw mixes World and World3d collections, and drawWorld3d
+	// throws on any non-World3d collection (like drawScreenSpace,
+	// which is only ever called with a pre-filtered selection).
+	// Filter to World3d collections here so the demo's World
+	// collections do not trip that check.
+	std::vector<SceneSheet> world3dDraw;
+	for (const auto& sheet : toDraw) {
+		std::vector<uint32_t> world3dCollections;
+		for (uint32_t collectionIndex : sheet.collections) {
+			auto* batch =
+				spriteRenderer.getBatch(sheet.sheetIndex, collectionIndex);
+			if (batch && batch->space == RenderSpace::World3d) {
+				world3dCollections.push_back(collectionIndex);
+			}
+		}
+		if (!world3dCollections.empty()) {
+			world3dDraw.push_back(
+				{ sheet.sheetIndex, world3dCollections }
+			);
+		}
+	}
+	spriteRenderer.drawWorld3d(
+		commandBuffer,
+		currentFrame,
+		world3dDraw
 	);
 	std::vector<SceneSheet> screenDraw{
 		{ debugOverlay.getSheetIndex(),{ 0 } }
@@ -744,6 +773,13 @@ void Renderer::createUniformBuffers() {
 			VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
 				| VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
 		);
+		world3dUniformBuffers[i] = std::make_unique<Buffer>(
+			ctxt,
+			sizeof(Camera3dUBO),
+			VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+			VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+				| VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
+		);
 		CameraUBO ubo{
 			.view = glm::mat4(1.0f),
 			.projection = glm::ortho(
@@ -790,6 +826,23 @@ void Renderer::updateCamera3dUniformBuffer(
 	);
 }
 
+void Renderer::updateWorld3dUniformBuffer(
+	uint32_t currentFrame
+) {
+	Camera3dUBO ubo{};
+
+	ubo.view = camera3d.getViewMatrix();
+	ubo.projection = camera3d.getProjectionMatrix();
+	ubo.right = glm::vec4(camera3d.getRight(), 0.0f);
+	ubo.up = glm::vec4(camera3d.getUp(), 0.0f);
+
+	world3dUniformBuffers[currentFrame]->write(
+		&ubo,
+		sizeof(ubo),
+		0
+	);
+}
+
 void Renderer::updateScreenSpaceUniformBuffers() {
 	VkExtent2D extent = ctxt.getSwapChainExtent();
 
@@ -820,6 +873,10 @@ void Renderer::cleanupUniformBuffers() {
 	}
 
 	for (auto& buffer : meshUniformBuffers) {
+		buffer.reset();
+	}
+
+	for (auto& buffer : world3dUniformBuffers) {
 		buffer.reset();
 	}
 }

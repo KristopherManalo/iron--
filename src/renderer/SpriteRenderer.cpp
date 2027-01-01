@@ -8,6 +8,7 @@
 #include "types/Vertex.h"
 #include "types/SpriteInstance.h"
 #include "types/CameraUBO.h"
+#include "types/Camera3dUBO.h"
 #include <string>
 #include <types/SpriteSheet.h>
 #include <optional>
@@ -36,10 +37,14 @@ void SpriteRenderer::initialize(
 		worldUniformBuffers,
 	std::array<std::unique_ptr<Buffer>, 
 		VkContext::MAX_FRAMES_IN_FLIGHT>& 
-		screenUniformBuffers
+		screenUniformBuffers,
+	std::array<std::unique_ptr<Buffer>,
+		VkContext::MAX_FRAMES_IN_FLIGHT>&
+		world3dUniformBuffers
 ) {
 	wub = worldUniformBuffers;
 	sub = screenUniformBuffers;
+	w3ub = world3dUniformBuffers;
 	createVertexBuffer();
 	createIndexBuffer();
 
@@ -59,6 +64,8 @@ void SpriteRenderer::initializePipeline(
 
 	createScreenSpacePipeline();
 
+	createWorld3dPipeline();
+
 	// Descriptor sets are allocated per sheet from a dedicated
 	// pool, so loading a sheet later does not disturb these.
 	for (size_t sheetIndex = 0;
@@ -69,6 +76,9 @@ void SpriteRenderer::initializePipeline(
 			static_cast<uint32_t>(sheetIndex)
 		);
 		createScreenSpaceDescriptorSetsForSheet(
+			static_cast<uint32_t>(sheetIndex)
+		);
+		createWorld3dDescriptorSetsForSheet(
 			static_cast<uint32_t>(sheetIndex)
 		);
 	}
@@ -98,6 +108,15 @@ void SpriteRenderer::cleanupPipeline() {
 		screenSpacePipeline = VK_NULL_HANDLE;
 	}
 
+	if (world3dPipeline != VK_NULL_HANDLE) {
+		vkDestroyPipeline(
+			ctxt.getDevice(),
+			world3dPipeline,
+			nullptr
+		);
+		world3dPipeline = VK_NULL_HANDLE;
+	}
+
 	if (pipelineLayout != VK_NULL_HANDLE) {
 		vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
 		pipelineLayout = VK_NULL_HANDLE;
@@ -113,6 +132,7 @@ void SpriteRenderer::cleanupPipeline() {
 
 	descriptorSets.clear();
 	screenSpaceDescriptorSets.clear();
+	world3dDescriptorSets.clear();
 
 	if (descriptorSetLayout != VK_NULL_HANDLE) {
 		vkDestroyDescriptorSetLayout(
@@ -245,8 +265,9 @@ void SpriteRenderer::draw(
 		uint32_t sheetIndex = it->sheetIndex;
 		for (auto instanceIndex : it->collections) {
             if (sheetIndex >= spriteSheets.size()) return;
-            auto batch 
+            auto batch
 				= spriteSheets[sheetIndex]->getSprites(instanceIndex);
+            if (batch->space != RenderSpace::World) continue;
             if (batch->instances.empty()) {
                 continue;
             }
@@ -401,6 +422,105 @@ void SpriteRenderer::drawScreenSpace(
 	}
 }
 
+void SpriteRenderer::drawWorld3d(
+	VkCommandBuffer commandBuffer,
+	uint32_t currentFrame,
+	std::span<const SceneSheet> toDraw
+) {
+	// Mirrors drawScreenSpace: viewport/scissor/pipeline/index
+	// state is set once on the first drawable batch, and the
+	// space check happens before any command is recorded.
+	bool stateBound = false;
+	uint32_t boundSheet = UINT32_MAX;
+	for (auto it = toDraw.begin(); it != toDraw.end(); ++it) {
+		uint32_t sheetIndex = it->sheetIndex;
+		for (auto instanceIndex : it->collections) {
+			if (sheetIndex >= spriteSheets.size()) return;
+			auto batch
+				= spriteSheets[sheetIndex]->getSprites(instanceIndex);
+			if (batch->space != RenderSpace::World3d) {
+				throw std::runtime_error(
+					"Attempting to draw a non-world3d sprite to world3d space"
+				);
+			}
+			if (batch->instances.empty()) {
+				continue;
+			}
+
+			if (!stateBound) {
+				VkViewport viewport{
+				.x = 0.0f,
+				.y = 0.0f,
+				.width = static_cast<float>(ctxt.getSwapChainExtent().width),
+				.height = static_cast<float>(ctxt.getSwapChainExtent().height),
+				.minDepth = 0.0f,
+				.maxDepth = 1.0f
+				};
+
+				VkRect2D scissor{
+					.offset = { 0, 0 },
+					.extent = ctxt.getSwapChainExtent()
+				};
+
+				vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+				vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+
+				vkCmdBindPipeline(
+					commandBuffer,
+					VK_PIPELINE_BIND_POINT_GRAPHICS,
+					world3dPipeline
+				);
+
+				vkCmdBindIndexBuffer(
+					commandBuffer,
+					indexBuffer->get(),
+					0,
+					VK_INDEX_TYPE_UINT16
+				);
+				stateBound = true;
+			}
+
+			if (boundSheet != sheetIndex) {
+				vkCmdBindDescriptorSets(
+					commandBuffer,
+					VK_PIPELINE_BIND_POINT_GRAPHICS,
+					pipelineLayout,
+					0,
+					1,
+					&world3dDescriptorSets[sheetIndex][currentFrame],
+					0,
+					nullptr
+				);
+				boundSheet = sheetIndex;
+			}
+
+			VkDeviceSize offsets[] = { 0, 0 };
+
+			VkBuffer buffers[] = {
+				vertexBuffer->get(),
+				instanceBuffers[sheetIndex][instanceIndex][currentFrame]->get()
+			};
+
+			vkCmdBindVertexBuffers(
+				commandBuffer,
+				0,
+				2,
+				buffers,
+				offsets
+			);
+
+			vkCmdDrawIndexed(
+				commandBuffer,
+				indexCount,
+				static_cast<uint32_t>(batch->instances.size()),
+				0,
+				0,
+				0
+			);
+		}
+	}
+}
+
 uint32_t SpriteRenderer::loadSpriteSheet(
 	const std::string& texturePath,
 	const std::vector<SpriteUV>& sprites,
@@ -426,6 +546,7 @@ uint32_t SpriteRenderer::loadSpriteSheet(
 		createDescriptorPoolForSheet();
 		createDescriptorSetsForSheet(sheetIndex);
 		createScreenSpaceDescriptorSetsForSheet(sheetIndex);
+		createWorld3dDescriptorSetsForSheet(sheetIndex);
 	}
 	return sheetIndex;
 }
@@ -801,9 +922,9 @@ void SpriteRenderer::createDescriptorSetLayout() {
 }
 
 void SpriteRenderer::createDescriptorPoolForSheet() {
-	// World + screen-space sets for one sheet.
+	// World + screen-space + world3d sets for one sheet.
 	const uint32_t totalSets =
-		ctxt.MAX_FRAMES_IN_FLIGHT * 2;
+		ctxt.MAX_FRAMES_IN_FLIGHT * 3;
 
 	std::array<VkDescriptorPoolSize, 3> poolSizes{
 		// Sprite texture descriptors
@@ -1135,6 +1256,187 @@ void SpriteRenderer::createScreenSpacePipeline() {
 	vkDestroyShaderModule(ctxt.getDevice(), vertShaderModule, nullptr);
 }
 
+void SpriteRenderer::createWorld3dPipeline() {
+	auto vertShaderCode = readFile("shaders/sprite3d.vert.spv");
+	auto fragShaderCode = readFile("shaders/sprite3d.frag.spv");
+
+	VkShaderModule vertShaderModule
+		= createShaderModule(ctxt, vertShaderCode);
+	VkShaderModule fragShaderModule
+		= createShaderModule(ctxt, fragShaderCode);
+
+	VkPipelineShaderStageCreateInfo vertShaderStageInfo{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+		.stage = VK_SHADER_STAGE_VERTEX_BIT,
+		.module = vertShaderModule,
+		.pName = "main"
+	};
+	VkPipelineShaderStageCreateInfo fragShaderStageInfo{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+		.stage = VK_SHADER_STAGE_FRAGMENT_BIT,
+		.module = fragShaderModule,
+		.pName = "main"
+	};
+	VkPipelineShaderStageCreateInfo shaderStages[] = {
+		vertShaderStageInfo,
+		fragShaderStageInfo
+	};
+	std::vector<VkDynamicState> dynamicStates = {
+		VK_DYNAMIC_STATE_VIEWPORT,
+		VK_DYNAMIC_STATE_SCISSOR,
+	};
+
+	std::array<VkVertexInputBindingDescription, 2>
+		bindingDescriptions = {
+		Vertex::getBindingDescription(),
+		SpriteInstance::getBindingDescription()
+	};
+
+#pragma region Create attribute descriptions
+	std::array<VkVertexInputAttributeDescription,
+		Vertex::ATTRIBUTE_COUNT + SpriteInstance::ATTRIBUTE_COUNT>
+		attributeDescriptions{};
+
+	auto vertexAttributes = Vertex::getAttributeDescriptions();
+	auto instanceAttributes = SpriteInstance::getAttributeDescriptions();
+
+	std::copy(
+		vertexAttributes.begin(),
+		vertexAttributes.end(),
+		attributeDescriptions.begin()
+	);
+
+	std::copy(
+		instanceAttributes.begin(),
+		instanceAttributes.end(),
+		attributeDescriptions.begin() + vertexAttributes.size()
+	);
+#pragma endregion Create attribute descriptions
+
+	VkPipelineVertexInputStateCreateInfo vertexInputInfo{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+		.vertexBindingDescriptionCount =
+			static_cast<uint32_t>(bindingDescriptions.size()),
+		.pVertexBindingDescriptions = bindingDescriptions.data(),
+		.vertexAttributeDescriptionCount =
+			static_cast<uint32_t>(attributeDescriptions.size()),
+		.pVertexAttributeDescriptions = attributeDescriptions.data(),
+	};
+
+	VkPipelineInputAssemblyStateCreateInfo inputAssembly{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+		.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
+		.primitiveRestartEnable = VK_FALSE,
+	};
+
+	VkPipelineViewportStateCreateInfo viewportState{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+		.viewportCount = 1,
+		.scissorCount = 1,
+	};
+
+	VkPipelineRasterizationStateCreateInfo rasterizer{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+		.depthClampEnable = VK_FALSE,
+		.rasterizerDiscardEnable = VK_FALSE,
+		.polygonMode = VK_POLYGON_MODE_FILL,
+		// A billboard's winding depends on the camera right/up
+		// basis, so never cull it.
+		.cullMode = VK_CULL_MODE_NONE,
+		.frontFace = VK_FRONT_FACE_CLOCKWISE,
+		.depthBiasEnable = VK_FALSE,
+		.depthBiasConstantFactor = 0.0f,
+		.depthBiasClamp = 0.0f,
+		.depthBiasSlopeFactor = 0.0f,
+		.lineWidth = 1.0f,
+	};
+
+	VkPipelineMultisampleStateCreateInfo multisampling{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+		.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT,
+		.sampleShadingEnable = VK_FALSE,
+	};
+
+	VkPipelineDepthStencilStateCreateInfo depthStencil{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
+		// World3d sprites test and write depth, so occlusion is
+		// decided by position, not draw order: a nearer sprite
+		// passes LESS against a farther sprite's stored depth
+		// (and vice versa), and meshes drawn first occlude
+		// sprites behind them.
+		.depthTestEnable = VK_TRUE,
+		.depthWriteEnable = VK_TRUE,
+		.depthCompareOp = VK_COMPARE_OP_LESS,
+		.depthBoundsTestEnable = VK_FALSE,
+		.front = {},
+		.back = {},
+		.minDepthBounds = 0.0f,
+		.maxDepthBounds = 1.0f,
+	};
+
+	VkPipelineColorBlendAttachmentState colorBlendAttachment{
+		.blendEnable = VK_TRUE,
+		.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA,
+		.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
+		.colorBlendOp = VK_BLEND_OP_ADD,
+		.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE,
+		.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO,
+		.alphaBlendOp = VK_BLEND_OP_ADD,
+		.colorWriteMask = VK_COLOR_COMPONENT_R_BIT
+			| VK_COLOR_COMPONENT_G_BIT
+			| VK_COLOR_COMPONENT_B_BIT
+			| VK_COLOR_COMPONENT_A_BIT,
+	};
+
+	VkPipelineColorBlendStateCreateInfo colorBlending{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+		.logicOpEnable = VK_FALSE,
+		.logicOp = VK_LOGIC_OP_COPY,
+		.attachmentCount = 1,
+		.pAttachments = &colorBlendAttachment,
+		.blendConstants = { 1.0f, 1.0f, 1.0f, 1.0f },
+	};
+
+	VkPipelineDynamicStateCreateInfo dynamicState{
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+		.dynamicStateCount = static_cast<uint32_t>(dynamicStates.size()),
+		.pDynamicStates = dynamicStates.data()
+	};
+
+	VkGraphicsPipelineCreateInfo pipelineInfo{
+		.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+		.stageCount = 2,
+		.pStages = shaderStages,
+		.pVertexInputState = &vertexInputInfo,
+		.pInputAssemblyState = &inputAssembly,
+		.pViewportState = &viewportState,
+		.pRasterizationState = &rasterizer,
+		.pMultisampleState = &multisampling,
+		.pDepthStencilState = &depthStencil,
+		.pColorBlendState = &colorBlending,
+		.pDynamicState = &dynamicState,
+		.layout = pipelineLayout,
+		.renderPass = rpm.getMainRenderPass(),
+		.subpass = 0,
+		.basePipelineHandle = VK_NULL_HANDLE,
+		.basePipelineIndex = -1,
+	};
+
+	if (vkCreateGraphicsPipelines(
+		ctxt.getDevice(),
+		VK_NULL_HANDLE,
+		1,
+		&pipelineInfo,
+		nullptr,
+		&world3dPipeline
+	) != VK_SUCCESS) {
+		throw std::runtime_error("Failed to create world3d graphics pipeline");
+	}
+
+	vkDestroyShaderModule(ctxt.getDevice(), fragShaderModule, nullptr);
+	vkDestroyShaderModule(ctxt.getDevice(), vertShaderModule, nullptr);
+}
+
 void SpriteRenderer::createScreenSpaceDescriptorSetsForSheet(
 	uint32_t sheetIndex
 ) {
@@ -1193,6 +1495,102 @@ void SpriteRenderer::createScreenSpaceDescriptorSetsForSheet(
 			};
 
 			screenSpaceDescriptorSets[sheetIndex][frame] = set;
+
+			std::array<VkWriteDescriptorSet, 3> writes{};
+
+			writes[0] = {
+				.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+				.dstSet = set,
+				.dstBinding = 0,
+				.descriptorCount = 1,
+				.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+				.pImageInfo = &imageInfo
+			};
+
+			writes[1] = {
+				.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+				.dstSet = set,
+				.dstBinding = 1,
+				.descriptorCount = 1,
+				.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+				.pBufferInfo = &cameraInfo
+			};
+
+			writes[2] = {
+				.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+				.dstSet = set,
+				.dstBinding = 2,
+				.descriptorCount = 1,
+				.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+				.pBufferInfo = &atlasInfo
+			};
+
+			vkUpdateDescriptorSets(
+				ctxt.getDevice(),
+				static_cast<uint32_t>(writes.size()),
+				writes.data(),
+				0,
+				nullptr
+			);
+		}
+	}
+}
+
+void SpriteRenderer::createWorld3dDescriptorSetsForSheet(
+	uint32_t sheetIndex
+) {
+	const uint32_t totalSets = VkContext::MAX_FRAMES_IN_FLIGHT;
+
+	std::vector<VkDescriptorSetLayout> layouts(
+		totalSets,
+		descriptorSetLayout
+	);
+
+	std::vector<VkDescriptorSet> allocatedSets(totalSets);
+
+	VkDescriptorSetAllocateInfo allocInfo{
+		.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+		.descriptorPool = descriptorPools[sheetIndex],
+		.descriptorSetCount = totalSets,
+		.pSetLayouts = layouts.data()
+	};
+	if (vkAllocateDescriptorSets(
+		ctxt.getDevice(),
+		&allocInfo,
+		allocatedSets.data()
+	) != VK_SUCCESS) {
+		throw std::runtime_error(
+			"Failed to allocate world3d descriptor sets"
+		);
+	}
+
+	world3dDescriptorSets.push_back({});
+	{
+		SpriteSheet& sheet = *spriteSheets[sheetIndex];
+		for (size_t frame = 0;
+			frame < VkContext::MAX_FRAMES_IN_FLIGHT;
+			++frame) {
+			VkDescriptorSet set = allocatedSets[frame];
+
+			VkDescriptorImageInfo imageInfo{
+				.sampler = sheet.getTexture().getSampler(),
+				.imageView = sheet.getTexture().getImageView(),
+				.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+			};
+
+			VkDescriptorBufferInfo cameraInfo{
+				.buffer = w3ub[frame]->get(),
+				.offset = 0,
+				.range = sizeof(Camera3dUBO)
+			};
+
+			VkDescriptorBufferInfo atlasInfo{
+				.buffer = sheet.getAtlasBuffer().get(),
+				.offset = 0,
+				.range = sheet.getAtlasBufferSize()
+			};
+
+			world3dDescriptorSets[sheetIndex][frame] = set;
 
 			std::array<VkWriteDescriptorSet, 3> writes{};
 

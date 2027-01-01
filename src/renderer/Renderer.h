@@ -100,11 +100,9 @@ public:
 #ifdef INCLUDE_LEGACY_TRIANGLE
     TriangleRenderer triangleRenderer;
 #endif
-#ifndef DISABLE_SPRITE_RENDERER
     SpriteRenderer spriteRenderer;
-#endif
-    MeshRenderer meshRenderer;
     DebugOverlay debugOverlay;
+    MeshRenderer meshRenderer;
 
 
     /// @briefInitializes any necesarry
@@ -342,6 +340,12 @@ private:
         std::unique_ptr<Buffer>,
         VkContext::MAX_FRAMES_IN_FLIGHT
     > meshUniformBuffers;
+    // Camera3dUBO (view + projection + right + up) for World3d
+    // billboard sprites; layout differs from the CameraUBO sets.
+    std::array<
+        std::unique_ptr<Buffer>,
+        VkContext::MAX_FRAMES_IN_FLIGHT
+    > world3dUniformBuffers;
 
     double gpuFrameTime;
 
@@ -369,6 +373,7 @@ private:
     void createUniformBuffers();
     void updateUniformBuffer(uint32_t currentFrame);
     void updateCamera3dUniformBuffer(uint32_t currentFrame);
+    void updateWorld3dUniformBuffer(uint32_t currentFrame);
     void updateScreenSpaceUniformBuffers();
     void cleanupUniformBuffers();
 

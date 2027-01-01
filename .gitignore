@@ -80,7 +80,6 @@ Desktop.ini
 # Agent stuff
 # ==============================
 memory/
-CLAUDE.md
 
 # External dependency build artifacts
 /extern/*/build/

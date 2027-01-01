@@ -40,7 +40,10 @@ public:
 			worldUniformBuffers,
 		std::array<std::unique_ptr<Buffer>,
 			VkContext::MAX_FRAMES_IN_FLIGHT>&
-			screenUniformBuffers
+			screenUniformBuffers,
+		std::array<std::unique_ptr<Buffer>,
+			VkContext::MAX_FRAMES_IN_FLIGHT>&
+			world3dUniformBuffers
 	);
 
 	/// @brief Reinitializes resources.
@@ -79,6 +82,18 @@ public:
 	/// @param currentFrame 
 	/// @param sheetIndex 
 	void drawScreenSpace(
+		VkCommandBuffer commandBuffer,
+		uint32_t currentFrame,
+		std::span<const SceneSheet> toDraw
+	);
+
+	/// @brief Puts commands to draw World3d (billboard) sprites
+	/// into command buffer. Throws if a collection's space is
+	/// not RenderSpace::World3d.
+	/// @param commandBuffer Buffer to put commands.
+	/// @param currentFrame Frame to draw to.
+	/// @param toDraw Span of sheet indices to draw.
+	void drawWorld3d(
 		VkCommandBuffer commandBuffer,
 		uint32_t currentFrame,
 		std::span<const SceneSheet> toDraw
@@ -180,6 +195,7 @@ private:
 	VkPipeline graphicsPipeline = VK_NULL_HANDLE;
 	VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
 	VkPipeline screenSpacePipeline = VK_NULL_HANDLE;
+	VkPipeline world3dPipeline = VK_NULL_HANDLE;
 
 	VkDescriptorSetLayout descriptorSetLayout = VK_NULL_HANDLE;
 	// One descriptor pool per sheet: adding a sheet only allocates
@@ -223,10 +239,16 @@ private:
 		VkContext::MAX_FRAMES_IN_FLIGHT
 	>> screenSpaceDescriptorSets;
 
+	std::vector<std::array<
+		VkDescriptorSet,
+		VkContext::MAX_FRAMES_IN_FLIGHT
+	>> world3dDescriptorSets;
+
 	std::vector<std::unique_ptr<SpriteSheet>> spriteSheets;
 
 	std::span<std::unique_ptr<Buffer>> wub;
 	std::span<std::unique_ptr<Buffer>> sub;
+	std::span<std::unique_ptr<Buffer>> w3ub;
 
 	void createPipelineLayout();
 	void createGraphicsPipeline();
@@ -240,6 +262,10 @@ private:
 	void createScreenSpacePipeline();
 
 	void createScreenSpaceDescriptorSetsForSheet(uint32_t sheetIndex);
+
+	void createWorld3dPipeline();
+
+	void createWorld3dDescriptorSetsForSheet(uint32_t sheetIndex);
 
 	void copyBuffer(
 		VkBuffer srcBuffer,

@@ -85,6 +85,7 @@ add_library(imm_graphics STATIC
     src/types/MeshInstance.h
     src/types/Vertex.h
     src/types/CameraUBO.h
+    src/types/Camera3dUBO.h
     src/types/BitmapFont.h
     src/types/BitmapFont.cpp
     
@@ -164,6 +165,8 @@ compile_slang_shader(triVertex.slang vertexMain triVert vertex)
 compile_slang_shader(triFragment.slang fragmentMain triFrag fragment)
 compile_slang_shader(sprite.slang vertexMain sprite.vert vertex)
 compile_slang_shader(sprite.slang fragmentMain sprite.frag fragment)
+compile_slang_shader(sprite3d.slang vertexMain sprite3d.vert vertex)
+compile_slang_shader(sprite3d.slang fragmentMain sprite3d.frag fragment)
 compile_slang_shader(mesh.slang vertexMain mesh.vert vertex)
 compile_slang_shader(mesh.slang fragmentMain mesh.frag fragment)
 

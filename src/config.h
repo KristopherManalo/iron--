@@ -7,8 +7,6 @@
 
 //#define INCLUDE_LEGACY_TRIANGLE
 
-//#define DISABLE_SPRITE_RENDERER
-
 // Forces present mode to be UNCAPPED if supported
 // else forces MAILBOX
 #define PRESENT_MODE_UNCAPPED

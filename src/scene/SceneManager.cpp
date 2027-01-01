@@ -28,11 +28,11 @@ void SceneManager::update(
 ) {
     currentScene->update(deltaTime, appCtxt);
     auto toDraw = currentScene->getToDraw();
-    auto batch = renderer.spriteRenderer.getBatch(toDraw[0].sheetIndex, toDraw[0].collections[0]);
+    //auto batch = renderer.spriteRenderer.getBatch(toDraw[0].sheetIndex, toDraw[0].collections[0]);
 
     if (appCtxt.keys[GLFW_KEY_SPACE]) {
         //((batch[0].instances[0].spriteIndex++) % 4);
-        batch[0].instances[0].spriteIndex = 1;
+        //batch[0].instances[0].spriteIndex = 1;
     }
 }
 

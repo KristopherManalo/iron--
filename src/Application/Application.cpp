@@ -190,7 +190,8 @@ void Application::mainLoop() {
     uint32_t testSheetIndex = renderer.loadSpriteSheet(
         testPath,
         atlasSprites,
-        1'000'000
+        //1'000'000
+        1'000
     );
     std::optional<uint32_t> testInstance1 = renderer.addInstanceCollection(
         testSheetIndex,
@@ -280,6 +281,50 @@ void Application::mainLoop() {
             0
         }
     );
+
+    // World3d (billboard) sprites in 3D space around the cube at
+    // the origin, driven by Camera3d. scale is in world units.
+    // One in front of the cube, one behind it (occluded by the
+    // cube via the depth test), one off to the side.
+    std::optional<uint32_t> testWorld3d = renderer.addInstanceCollection(
+        testSheetIndex,
+        RenderSpace::World3d
+    );
+    if (testWorld3d) {
+        renderer.addSprite(
+            testSheetIndex,
+            *testWorld3d,
+            {
+                { 0.0f, 0.0f, 1.5f },
+                { 1.0f, 1.0f },
+                0.0f,
+                { 1.0f, 0.5f, 0.5f, 1.0f },
+                0
+            }
+        );
+        renderer.addSprite(
+            testSheetIndex,
+            *testWorld3d,
+            {
+                { 0.0f, 0.0f, -1.5f },
+                { 1.0f, 1.0f },
+                0.0f,
+                { 0.5f, 1.0f, 0.5f, 1.0f },
+                1
+            }
+        );
+        renderer.addSprite(
+            testSheetIndex,
+            *testWorld3d,
+            {
+                { 2.5f, 1.0f, 0.0f },
+                { 1.0f, 1.0f },
+                glm::radians(30.0f),
+                { 0.5f, 0.5f, 1.0f, 1.0f },
+                2
+            }
+        );
+    }
     std::vector<SceneSheet> sceneSheets{
         { testSheetIndex, { *testInstance1, *testInstance2 } },
         //{ testSheetIndex, { *testInstance1 } },

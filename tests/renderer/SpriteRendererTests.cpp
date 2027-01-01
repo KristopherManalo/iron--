@@ -9,6 +9,7 @@
 #include "resources/Buffer.h"
 #include "resources/Image.h"
 #include "types/CameraUBO.h"
+#include "types/Camera3dUBO.h"
 #include <array>
 #include <cstdint>
 #include <vector>
@@ -45,6 +46,11 @@ namespace RendererTests {
 			std::unique_ptr<Buffer>,
 			VkContext::MAX_FRAMES_IN_FLIGHT
 		> uniformBuffers2;
+
+		std::array<
+			std::unique_ptr<Buffer>,
+			VkContext::MAX_FRAMES_IN_FLIGHT
+		> uniformBuffers3;
 
 		uint32_t tempSheet = -1;
 
@@ -93,6 +99,7 @@ namespace RendererTests {
 			// Uniform buffers
 			createUniformBuffers();
 			createUniformBuffers2();
+			createUniformBuffers3();
 
 			// Sprite renderer initialization
 			spriteRenderer = std::make_unique<SpriteRenderer>(
@@ -116,7 +123,8 @@ namespace RendererTests {
 
 			spriteRenderer->initialize(
 				uniformBuffers,
-				uniformBuffers2
+				uniformBuffers2,
+				uniformBuffers3
 			);
 
             ic1 = *(spriteRenderer->addInstanceCollection(tempSheet));
@@ -133,6 +141,9 @@ namespace RendererTests {
 				buffer.reset();
 			}
 			for (auto& buffer : uniformBuffers2) {
+				buffer.reset();
+			}
+			for (auto& buffer : uniformBuffers3) {
 				buffer.reset();
 			}
 
@@ -183,6 +194,31 @@ namespace RendererTests {
 					)
 				};
 				uniformBuffers2[i]->write(&ubo, sizeof(ubo), 0);
+			};
+		}
+
+		void createUniformBuffers3() {
+			for (size_t i = 0; i < VkContext::MAX_FRAMES_IN_FLIGHT; i++) {
+				uniformBuffers3[i] = std::make_unique<Buffer>(
+					ctxt,
+					sizeof(Camera3dUBO),
+					VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+					VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+					| VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
+				);
+				Camera3dUBO ubo{
+					.view = glm::mat4(1.0f),
+					.projection = glm::perspective(
+						glm::radians(45.0f),
+						static_cast<float>(ctxt.getSwapChainExtent().width)
+							/ static_cast<float>(ctxt.getSwapChainExtent().height),
+						0.1f,
+						100.0f
+					),
+					.right = glm::vec4(1.0f, 0.0f, 0.0f, 0.0f),
+					.up = glm::vec4(0.0f, 1.0f, 0.0f, 0.0f)
+				};
+				uniformBuffers3[i]->write(&ubo, sizeof(ubo), 0);
 			};
 		}
 
@@ -963,6 +999,148 @@ namespace RendererTests {
 		);
 	}
 
+	TEST_F(SpriteRendererTest, drawWorld3dThrowsForWorldCollection) {
+		// The space check happens before any command is recorded,
+		// so a null command buffer is safe here.
+		std::vector<SceneSheet> world = {
+			{ tempSheet, { ic1 } }
+		};
+		EXPECT_THROW(
+			spriteRenderer->drawWorld3d(
+				VK_NULL_HANDLE,
+				0,
+				std::span<const SceneSheet>(world)
+			),
+			std::runtime_error
+		);
+
+		// Out-of-range sheets and empty world3d collections return
+		// without recording commands.
+		std::vector<SceneSheet> invalid = {
+			{ 999, { 0 } }
+		};
+		EXPECT_NO_THROW(
+			spriteRenderer->drawWorld3d(
+				VK_NULL_HANDLE,
+				0,
+				std::span<const SceneSheet>(invalid)
+			)
+		);
+
+		auto world3dOpt = spriteRenderer->addInstanceCollection(
+			tempSheet,
+			RenderSpace::World3d
+		);
+		ASSERT_TRUE(world3dOpt.has_value());
+		std::vector<SceneSheet> emptyWorld3d = {
+			{ tempSheet, { *world3dOpt } }
+		};
+		EXPECT_NO_THROW(
+			spriteRenderer->drawWorld3d(
+				VK_NULL_HANDLE,
+				0,
+				std::span<const SceneSheet>(emptyWorld3d)
+			)
+		);
+	}
+
+	TEST_F(SpriteRendererTest, drawWorld3dRecordsWorld3dSprites) {
+		auto firstWorld3dOpt = spriteRenderer->addInstanceCollection(
+			tempSheet,
+			RenderSpace::World3d
+		);
+		ASSERT_TRUE(firstWorld3dOpt.has_value());
+		uint32_t firstWorld3d = *firstWorld3dOpt;
+		spriteRenderer->addSprite(tempSheet, firstWorld3d, makeSprite({ 0.0f, 0.0f, 1.5f }));
+
+		auto secondWorld3dOpt = spriteRenderer->addInstanceCollection(
+			tempSheet,
+			RenderSpace::World3d
+		);
+		ASSERT_TRUE(secondWorld3dOpt.has_value());
+		uint32_t secondWorld3d = *secondWorld3dOpt;
+		spriteRenderer->addSprite(tempSheet, secondWorld3d, makeSprite({ 0.0f, 0.0f, -1.5f }));
+
+		spriteRenderer->updateInstanceBuffers(0);
+
+		std::vector<SceneSheet> world3dDraw = {
+			{ tempSheet, { firstWorld3d, secondWorld3d } }
+		};
+		recordInRenderPass(
+			[&](VkCommandBuffer commandBuffer, uint32_t frame) {
+				spriteRenderer->drawWorld3d(
+					commandBuffer,
+					frame,
+					std::span<const SceneSheet>(world3dDraw)
+				);
+			}
+		);
+
+		// The 2D draw() skips World3d collections instead of
+		// drawing them with the world pipeline.
+		recordInRenderPass(
+			[&](VkCommandBuffer commandBuffer, uint32_t frame) {
+				spriteRenderer->draw(
+					commandBuffer,
+					frame,
+					std::span<const SceneSheet>(world3dDraw)
+				);
+			}
+		);
+	}
+
+	TEST_F(SpriteRendererTest, drawWorld3dRecordsOverlappingSpritesInEitherOrder) {
+		// Front and behind sprites at the same screen position:
+		// depth (test + write, LESS) decides which is visible,
+		// not the order they are drawn in. Recording both orders
+		// pins that drawWorld3d accepts either; occlusion itself
+		// is resolved at rasterization, not observable via
+		// command-buffer recording.
+		auto frontOpt = spriteRenderer->addInstanceCollection(
+			tempSheet,
+			RenderSpace::World3d
+		);
+		ASSERT_TRUE(frontOpt.has_value());
+		uint32_t front = *frontOpt;
+		spriteRenderer->addSprite(tempSheet, front, makeSprite({ 0.0f, 0.0f, 1.5f }));
+
+		auto behindOpt = spriteRenderer->addInstanceCollection(
+			tempSheet,
+			RenderSpace::World3d
+		);
+		ASSERT_TRUE(behindOpt.has_value());
+		uint32_t behind = *behindOpt;
+		spriteRenderer->addSprite(tempSheet, behind, makeSprite({ 0.0f, 0.0f, -1.5f }));
+
+		spriteRenderer->updateInstanceBuffers(0);
+
+		std::vector<SceneSheet> frontFirst = {
+			{ tempSheet, { front, behind } }
+		};
+		recordInRenderPass(
+			[&](VkCommandBuffer commandBuffer, uint32_t frame) {
+				spriteRenderer->drawWorld3d(
+					commandBuffer,
+					frame,
+					std::span<const SceneSheet>(frontFirst)
+				);
+			}
+		);
+
+		std::vector<SceneSheet> behindFirst = {
+			{ tempSheet, { behind, front } }
+		};
+		recordInRenderPass(
+			[&](VkCommandBuffer commandBuffer, uint32_t frame) {
+				spriteRenderer->drawWorld3d(
+					commandBuffer,
+					frame,
+					std::span<const SceneSheet>(behindFirst)
+				);
+			}
+		);
+	}
+
 	TEST_F(SpriteRendererTest, cleanupClearsSheets) {
 		spriteRenderer->addSprite(tempSheet, ic1, makeSprite());
 		EXPECT_NO_THROW(spriteRenderer->cleanup());
@@ -999,7 +1177,7 @@ namespace RendererTests {
 		EXPECT_EQ(id.sheetIndex, sheet);
 		EXPECT_EQ(id.instanceIndex, collection);
 
-		local->initialize(uniformBuffers, uniformBuffers2);
+		local->initialize(uniformBuffers, uniformBuffers2, uniformBuffers3);
 		EXPECT_EQ(local->getBatchAmount(sheet, collection).value(), 1);
 		EXPECT_NO_THROW(local->updateInstanceBuffers(0));
 

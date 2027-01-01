@@ -19,6 +19,7 @@ struct SpriteID {
 
 enum class RenderSpace {
 	World,
+	World3d,
 	Screen
 };
 

@@ -22,6 +22,9 @@ void WorldScene::update(
     //else {
     //    //Scene::toDraw[0] = { 1,{} };
     //}
-    Scene::toDraw[0] = { 1,{ 0, 1 } };
+    // Collection 2 on sheet 1 is the World3d (billboard) demo
+    // collection created in Application::init; draw() skips it
+    // and drawWorld3d() draws it.
+    Scene::toDraw[0] = { 1,{ 0, 1, 2 } };
     Scene::toDraw[1] = { 2,{ 0 } };
 }
